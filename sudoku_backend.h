@@ -25,7 +25,7 @@ class SudokuBackend : public QAbstractListModel
     Q_PROPERTY(int stepState READ stepState NOTIFY stepInfoChanged)
     Q_PROPERTY(int targetRow READ targetRow NOTIFY stepInfoChanged)
     Q_PROPERTY(int targetCol READ targetCol NOTIFY stepInfoChanged)
-    Q_PROPERTY(int targetValue READ tryingValue NOTIFY stepInfoChanged)
+    Q_PROPERTY(int tryingValue READ tryingValue NOTIFY stepInfoChanged)
     Q_PROPERTY(QVariantList targetCandidates READ targetCandidates NOTIFY stepInfoChanged)
 
     QML_ELEMENT // QML에서 직접 사용할 수 있게 등록

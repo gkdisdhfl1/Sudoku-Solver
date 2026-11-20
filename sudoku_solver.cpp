@@ -333,7 +333,14 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
 
     // 후보 숫자가 정해지면 외부 콜백으로 전파
     if (callback) {
-        if (!callback({board, bestR, bestC, bestValidNums})) {
+        if (!callback({board, 
+            bestR, 
+            bestC, 
+            bestValidNums,
+            StepState::Selecting,
+            0,
+            QStringLiteral("Target Selected")
+        })) {
             return SolveResult::Aborted;
         }
     }
@@ -377,6 +384,7 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
                 return SolveResult::Aborted;
         }
 
+        board[bestR][bestC] = 0; // backtrack
     }
     if (callback && !callback({board, 
         bestR, 

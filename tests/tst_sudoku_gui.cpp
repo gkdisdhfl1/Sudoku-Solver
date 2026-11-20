@@ -318,15 +318,16 @@ void TestSudokuGui::testVisualizationStepRendering()
 
     // 비타겟 빈 셀 (0, 2)에서 후보 4는 opacity 0, 후보 1은 opacity 1인지 확인
     QQuickItem* cell2 = driver.cell(0, 2).item();
-    const auto texts{cell2->findChildren<QQuickItem*>()};
-    bool foundHidden4{false}, foundVisible1{false};
-    for (QQuickItem* child : texts) {
-        const QString t{child->property("text").toString()};
-        if (t == QStringLiteral("4") && qFuzzyIsNull(child->opacity())) foundHidden4 = true;
-        if (t == QStringLiteral("1") && qFuzzyCompare(child->opacity(), 1.0)) foundVisible1 = true;
-    }
-    QVERIFY(foundHidden4);
-    QVERIFY(foundVisible1);
+    auto* candRepeater{cell2->findChild<QQuickItem*>(QStringLiteral("candidateRepeater"))};
+    QVERIFY(candRepeater);
+
+    QQuickItem* text1{nullptr};
+    QQuickItem* text4{nullptr};
+    QVERIFY(QMetaObject::invokeMethod(candRepeater, "itemAt", Qt::DirectConnection, Q_RETURN_ARG(QQuickItem*, text1), Q_ARG(int, 0)));
+    QVERIFY(QMetaObject::invokeMethod(candRepeater, "itemAt", Qt::DirectConnection, Q_RETURN_ARG(QQuickItem*, text4), Q_ARG(int, 3)));
+    QVERIFY(text1 && text4);
+    QTRY_VERIFY(qFuzzyCompare(text1->opacity(), 1.0));
+    QTRY_VERIFY(qFuzzyIsNull(text4->opacity()));
 }
 
 

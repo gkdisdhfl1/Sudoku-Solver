@@ -103,6 +103,22 @@ void TestSudokuSolver::testSolveMRV()
     SolveResult result = solver.solve(board, SudokuSolver::SolveAlgorithm::MRV);
     QCOMPARE(result, SolveResult::Success);
     QVERIFY(isCompletedBoardValid(board));
+
+    // 백트래킹이 필요한 퍼즐에서도 MRV가 정상적으로 해를 찾는지 회귀 검증
+    QVector<QVector<int>> backtrackPuzzle = {
+        {0, 3, 9, 0, 8, 0, 0, 0, 0},
+        {4, 2, 0, 0, 6, 1, 9, 0, 0},
+        {8, 0, 0, 0, 2, 0, 7, 0, 0},
+        {0, 0, 0, 0, 0, 0, 0, 0, 0},
+        {1, 0, 3, 0, 0, 7, 0, 0, 8},
+        {9, 8, 2, 3, 0, 0, 0, 0, 0},
+        {0, 0, 6, 0, 4, 9, 3, 0, 0},
+        {0, 0, 0, 0, 0, 2, 1, 0, 0},
+        {2, 7, 0, 0, 0, 6, 0, 5, 0}
+    };
+    SolveResult btResult = solver.solve(backtrackPuzzle, SudokuSolver::SolveAlgorithm::MRV);
+    QCOMPARE(btResult, SolveResult::Success);
+    QVERIFY(isCompletedBoardValid(backtrackPuzzle));
 }
 
 void TestSudokuSolver::testSolveUnsolvable()

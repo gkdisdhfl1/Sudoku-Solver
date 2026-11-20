@@ -40,6 +40,10 @@ Rectangle {
 
     implicitWidth: 48
     implicitHeight: 48
+    Layout.preferredWidth: 48
+    Layout.preferredHeight: 48
+    Layout.bottomMargin: (cell.row === 2 || cell.row === 5) ? 3 : 0
+    Layout.rightMargin: (cell.col === 2 || cell.col === 5) ? 3 : 0
 
     // 타겟 셀일 때 연한 파란색 하이라이트
     color: {
@@ -80,6 +84,7 @@ Rectangle {
         opacity: (cell.value !== 0 && cell.isTarget) ? 0.38 : 1.0
 
         Repeater {
+            objectName: "candidateRepeater"
             model: [1, 2, 3, 4, 5, 6, 7, 8, 9]
             Text {
                 required property int modelData
@@ -208,26 +213,5 @@ Rectangle {
                 event.accepted = true; // 기본 커서 이동 동작 차단 및 소모
             }
         }
-    }
-
-    // 3. 3x3 구역 시각후 구분선 추가 데코레이터
-    // 가로 3x3 블록 경계선 (2번째, 5번째 행의 바닥면에 두꺼운 선 추가)
-    Rectangle {
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: (cell.row === 2 || cell.row === 5) ? 3 : 0 // 3px 두께
-        color: "#34495e" // 판 전체와 대비되는 짙은 차콜 색상
-        visible: cell.row < 8 // 최하단 바깥 경계는 윈도우 테두리가 있어 제외
-    }
-
-    // 세로 3x3 블록 경계선 (2번째, 5번째 열의 바닥면에 두꺼운 선 추가)
-    Rectangle {
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        width: (cell.col === 2 || cell.col === 5) ? 3 : 0 // 3px 두께
-        color: "#34495e" // 판 전체와 대비되는 짙은 차콜 색상
-        visible: cell.col < 8 // 최우측 바깥 경계는 윈도우 테두리가 있어 제외
     }
 }
