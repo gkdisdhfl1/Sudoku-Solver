@@ -219,6 +219,18 @@ void TestSudokuSolver::testSolveVisualizationStepStates()
     QVERIFY(sawDeadEnd);
     QVERIFY(sawBacktracking);
     QVERIFY(backtrackKeptValue);
+
+    // showMrvScan = true 시 최소 후보 갱신 스텝(Scanning) 발생 검증
+    auto scanBoard = createSamplePuzzle();
+    bool sawScanning{false};
+    auto scanResult = solver.solve(scanBoard, SudokuSolver::SolveAlgorithm::MRV,
+        [&](const StepInfo& info) {
+            if (info.state == StepState::Scanning) sawScanning = true;
+            return true;
+        }, true);
+    
+    QCOMPARE(scanResult, SolveResult::Success);
+    QVERIFY(sawScanning);
 }
 
 QTEST_GUILESS_MAIN(TestSudokuSolver)

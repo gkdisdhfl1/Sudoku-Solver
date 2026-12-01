@@ -50,7 +50,7 @@ QVector<int> SudokuSolver::getCandidates(const QVector<QVector<int>> &board, int
     return validNums;
 }
 
-SolveResult SudokuSolver::solve(QVector<QVector<int>> &board, SolveAlgorithm algorithm, StepCallback callback)
+SolveResult SudokuSolver::solve(QVector<QVector<int>> &board, SolveAlgorithm algorithm, StepCallback callback, bool showMrvScan)
 {
     // 보드 규격(9x9), 숫자 범위(0~9) 및 초기 중복 검사
     if (board.size() != 9) return SolveResult::Failed;
@@ -72,7 +72,7 @@ SolveResult SudokuSolver::solve(QVector<QVector<int>> &board, SolveAlgorithm alg
         case SolveAlgorithm::Randomly:
             return solveRandomly(board, callback, 0);
         case SolveAlgorithm::MRV:
-            return solveMRV(board, callback);        
+            return solveMRV(board, callback, showMrvScan);        
     }
     Q_UNREACHABLE();
 }
@@ -281,7 +281,7 @@ SolveResult SudokuSolver::solveRandomly(QVector<QVector<int>> &board, StepCallba
     }
 }
 
-SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback callback)
+SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback callback, bool showMrvScan)
 {
     int bestR{-1};
     int bestC{-1};
@@ -317,6 +317,19 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
                     bestR = r;
                     bestC = c;
                     bestValidNums = validNums;
+
+                    if (showMrvScan && callback && 
+                        !callback({
+                            board,
+                            r,
+                            c,
+                            validNums,
+                            StepState::Scanning,
+                            0,
+                            QStringLiteral("Scanning: min %1 candidates").arg(minOptions)
+                        })) {
+                            return SolveResult::Aborted;
+                        }
 
                     // 1개만 가능한 제약 최상위 셀을 찾았다면 탐색 중단하고 즉시 선택 (최적화)
                     if (minOptions == 1) break;
@@ -361,7 +374,7 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
             return SolveResult::Aborted;            
         }
 
-        SolveResult result = solveMRV(board, callback);
+        SolveResult result = solveMRV(board, callback, showMrvScan);
         if (result == SolveResult::Success)
             return SolveResult::Success;
 
@@ -386,13 +399,14 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
 
         board[bestR][bestC] = 0; // backtrack
     }
-    if (callback && !callback({board, 
-        bestR, 
-        bestC, 
-        {}, 
-        StepState::DeadEnd, 
-        0, 
-        QStringLiteral("All candidates exhausted")
+        if (callback && !callback({
+            board, 
+            bestR, 
+            bestC, 
+            {}, 
+            StepState::DeadEnd, 
+            0, 
+            QStringLiteral("All candidates exhausted")
     }))
         return SolveResult::Aborted;
 

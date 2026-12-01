@@ -48,13 +48,22 @@ Rectangle {
     // 타겟 셀일 때 연한 파란색 하이라이트
     color: {
         if (cell.isTarget) {
+            if (cell.stepState === 1) return "#e8f4fd"; // Selecting: 연한 하늘색
             if (cell.stepState === 3) return "#fadbd8"; // DeadEnd: 연한 빨강
             if (cell.stepState === 4) return "#fdebd0"; // Backtracking: 연한 주황
-            if (cell.stepState === 1) return "#e8f4fd"; // Selecting: 연한 하늘색
+            if (cell.stepState === 5) return "#f3e8ff"; // Scanning: 연한 보라
             return "#d6e4ff"
         }
         if (inputField.activeFocus) return "#d6e4ff"
         if (cell.isError) return "#ffcccc";
+        if (cell.backend.visualize && cell.backend.showMrvHeatmap &&
+            cell.backend.algorithm === SudokuSolver.MRV && cell.value === 0) {
+                const n = cell.candidates ? cell.candidates.length : 0;
+                if (n === 1) return "#b8ebd0"; // 최우선 (후보 1개)
+                if (n === 2) return "#d5f5e3"; // 후보 2개
+                if (n === 3) return "#eafaf1"; // 후보 3개
+                if (n === 4) return "#f4fcf7"; // 후보 4개
+            }
         return cell.isDarkBlock ? "#ecf0f1" : "#ffffff";
     }
 
@@ -66,6 +75,7 @@ Rectangle {
         if (cell.isTarget) {
             if (cell.stepState === 3) return "#e74c3c"; // DeadEnd
             if (cell.stepState === 4) return "#e67e22"; // Backtracking
+            if (cell.stepState === 5) return "#8e44ad"; // Scanning (보라)
             return "#2980b9";                           // Selecting / Trying
         }
         return "#bdc3c7";
@@ -80,7 +90,7 @@ Rectangle {
         rows: 3
         rowSpacing: 0
         columnSpacing: 0
-        visible: cell.backend.visualize && cell.hasCandidates && (cell.value === 0 || cell.isTarget)
+        visible: cell.backend.visualize && cell.backend.showCandidates && cell.hasCandidates && (cell.value === 0 || cell.isTarget)
         opacity: (cell.value !== 0 && cell.isTarget) ? 0.38 : 1.0
 
         Repeater {

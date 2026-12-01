@@ -11,6 +11,7 @@ SolverWorker::SolverWorker(const QVector<QVector<int>> &board,
                            int delay,
                            int difficulty,
                            SudokuSolver::SolveAlgorithm algorithm,
+                           bool showMrvScan,
                            QObject *parent)
     : QObject{parent}
     , m_board(board)
@@ -19,6 +20,7 @@ SolverWorker::SolverWorker(const QVector<QVector<int>> &board,
     , m_delay(delay)
     , m_difficulty(difficulty)
     , m_algorithm(algorithm)
+    , m_showMrvScan(showMrvScan)
 {}
 
 void SolverWorker::requestStop()
@@ -53,7 +55,7 @@ void SolverWorker::process()
 
         if (m_visualize) {
             m_updateTimer.start();
-            result = solver.solve(m_board, m_algorithm, universalCallback);
+            result = solver.solve(m_board, m_algorithm, universalCallback, m_showMrvScan);
             emit stepUpdated(StepInfo{m_board});
         } else {
             result = solver.solve(m_board, m_algorithm, stopOnlyCallback);

@@ -20,7 +20,8 @@ enum class StepState {
     Selecting,      // 타겟 셀 선정 및 후보 탐색
     Trying,         // 후보 숫자 대입 시도 중
     DeadEnd,        // 넣을 수 있는 후보가 없음 (모순/막다른 길 감지)
-    Backtracking    // 하위 탐색 실패로 인해 대입했던 값을 취소하고 되돌아감
+    Backtracking,   // 하위 탐색 실패로 인해 대입했던 값을 취소하고 되돌아감
+    Scanning        // MRV 최소 후보 셀 갱신 시점 탐색 표시
 };
 
 // =======================================================================
@@ -63,8 +64,10 @@ public:
     // 백트래킹 풀이
     // callback이 nullptr이면 일반 실행, 있으면 매 단계 호출
     SolveResult solve(QVector<QVector<int>> &board,
-               SolveAlgorithm algorithm = SolveAlgorithm::BackTracking,
-               StepCallback callback = nullptr);
+        SolveAlgorithm algorithm = SolveAlgorithm::BackTracking,
+        StepCallback callback = nullptr,
+        bool showMrvScan = false
+    );
 
     // 퍼즐 생성
     bool generate(QVector<QVector<int>> &board, int difficulty, StepCallback callback = nullptr);
@@ -77,7 +80,7 @@ private:
 
     SolveResult solveRandomly(QVector<QVector<int>> &board, StepCallback callback, int idx = 0);
 
-    SolveResult solveMRV(QVector<QVector<int>>& board, StepCallback callback = nullptr);
+    SolveResult solveMRV(QVector<QVector<int>>& board, StepCallback callback = nullptr, bool showMrvScan = false);
 
     // 해의 개수를 세기 위한 재귀 백트래킹 함수 (최대 2개까지만 카운트)
     int countSolutions(QVector<QVector<int>>& board, int maxCount, int idx = 0);

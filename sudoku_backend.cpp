@@ -135,6 +135,30 @@ void SudokuBackend::setVisualize(bool v)
     }
 }
 
+void SudokuBackend::setShowCandidates(bool v)
+{
+    if (m_showCandidates != v) {
+        m_showCandidates = v;
+        emit showCandidatesChanged();
+    }
+}
+
+void SudokuBackend::setShowMrvHeatmap(bool v)
+{
+    if (m_showMrvHeatmap != v) {
+        m_showMrvHeatmap = v;
+        emit showMrvHeatmapChanged();
+    }
+}
+
+void SudokuBackend::setShowMrvScan(bool v)
+{
+    if (m_showMrvScan != v) {
+        m_showMrvScan = v;
+        emit showMrvScanChanged();
+    }
+}
+
 int SudokuBackend::delay() const
 {
     return m_delay;
@@ -281,9 +305,10 @@ void SudokuBackend::startWorker(SolverWorker::JobType jobType, int difficulty)
     // JobType에 따라 인자가 다르지만, SolverWorker 생성자 활용
     bool visualize = (jobType == SolverWorker::JobType::Solve) ? m_visualize : false;
     int delay = (jobType == SolverWorker::JobType::Solve) ? m_delay : 0;
+    bool showMrvScan = (jobType == SolverWorker::JobType::Solve && visualize) ? m_showMrvScan : false;
 
     // Worker 생성 (Solve 모드)
-    m_worker = new SolverWorker(m_board, jobType, visualize, delay, difficulty, m_algorithm);
+    m_worker = new SolverWorker(m_board, jobType, visualize, delay, difficulty, m_algorithm, showMrvScan);
     m_worker->moveToThread(m_workerThread);
 
     // 시그널 연결

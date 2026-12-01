@@ -16,6 +16,9 @@ class SudokuBackend : public QAbstractListModel
 
     // 시각화 관련 프로퍼티
     Q_PROPERTY(bool visualize READ visualize WRITE setVisualize NOTIFY visualizeChanged)
+    Q_PROPERTY(bool showCandidates READ showCandidates WRITE setShowCandidates NOTIFY showCandidatesChanged)
+    Q_PROPERTY(bool showMrvHeatmap READ showMrvHeatmap WRITE setShowMrvHeatmap NOTIFY showMrvHeatmapChanged)
+    Q_PROPERTY(bool showMrvScan READ showMrvScan WRITE setShowMrvScan NOTIFY showMrvScanChanged)
     Q_PROPERTY(int delay READ delay WRITE setDelay NOTIFY delayChanged )
     Q_PROPERTY(SudokuSolver::SolveAlgorithm algorithm READ algorithm WRITE setAlgorithm NOTIFY algorithmChanged)
     Q_PROPERTY(bool isBusy READ isBusy NOTIFY isBusyChanged ) // 작업 중 여부 표시
@@ -51,6 +54,9 @@ public:
 
     // 시각화 Getter/Setter
     bool visualize() const;
+    bool showCandidates() const { return m_showCandidates; }
+    bool showMrvHeatmap() const { return m_showMrvHeatmap; }
+    bool showMrvScan() const { return m_showMrvScan; }
     int delay() const;
     SudokuSolver::SolveAlgorithm algorithm() const;
     bool isBusy() const;
@@ -63,6 +69,9 @@ public:
     QVariantList targetCandidates() const;
 
     void setVisualize(bool v);
+    void setShowCandidates(bool v);
+    void setShowMrvHeatmap(bool v);
+    void setShowMrvScan(bool v);
     void setDelay(int d);
     void setAlgorithm(SudokuSolver::SolveAlgorithm algo);
 
@@ -81,6 +90,9 @@ public:
 signals:
     void hasErrorsChanged();
     void visualizeChanged();
+    void showCandidatesChanged();
+    void showMrvHeatmapChanged();
+    void showMrvScanChanged();
     void delayChanged();
     void algorithmChanged();
     void isBusyChanged();
@@ -107,8 +119,11 @@ private:
 
     // 시각화 설정 변수
     bool m_visualize{false};
+    bool m_showCandidates{true};
+    bool m_showMrvHeatmap{true};
+    bool m_showMrvScan{false};
     int m_delay{50};                                    // 기본값 50ms
-    bool m_isBusy{false}; // 작업 중 상태
+    bool m_isBusy{false};                               // 작업 중 상태
     bool m_isPaused{false};
     SudokuSolver::SolveAlgorithm m_algorithm{SudokuSolver::SolveAlgorithm::BackTracking};
     QString m_statusMessage;

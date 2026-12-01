@@ -22,6 +22,7 @@ public:
                           int delay,
                           int difficulty = 0,
                           SudokuSolver::SolveAlgorithm algorithm = SudokuSolver::SolveAlgorithm::BackTracking,
+                          bool showMrvScan = false,
                           QObject *parent = nullptr);
 
     JobType jobType() const {
@@ -45,6 +46,7 @@ private:
     int m_delay;
     int m_difficulty;
     SudokuSolver::SolveAlgorithm m_algorithm;
+    bool m_showMrvScan{false};
     std::atomic_bool m_stopRequested{false};
     QElapsedTimer m_updateTimer;
 
