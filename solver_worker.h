@@ -7,6 +7,7 @@
 #include <QWaitCondition>
 #include <expected>
 #include <chrono>
+#include <optional>
 #include "sudoku_solver.h"
 
 class SolverWorker : public QObject
@@ -49,6 +50,7 @@ private:
     bool m_showMrvScan{false};
     std::atomic_bool m_stopRequested{false};
     QElapsedTimer m_updateTimer;
+    std::optional<StepInfo> m_pendingCriticalStep;
 
     // 알고리즘 외 UI 대기 및 지연에 소요된 총 오버헤드 시간
     std::chrono::nanoseconds m_accumulatedOverheadTime{0};

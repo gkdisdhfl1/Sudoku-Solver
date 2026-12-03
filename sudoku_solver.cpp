@@ -156,7 +156,7 @@ SolveResult SudokuSolver::solveBacktracking(QVector<QVector<int>> &board, StepCa
                 board[r][c] = num;
 
                 // 시각화 및 중단 훅
-                if (callback && callback({board, r, c, {}, StepState::Trying, num})) {
+                if (callback && !callback({board, r, c, {}, StepState::Trying, num})) {
                     board[r][c] = 0;             // 중단 즉시 자신이 넣었던 값을 0으로 리셋
                     return SolveResult::Aborted; // 사용자가 중단 요청
                 }
@@ -245,6 +245,9 @@ SolveResult SudokuSolver::solveRandomly(QVector<QVector<int>> &board, StepCallba
 
 SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback callback, bool showMrvScan, const std::atomic_bool* stopFlag)
 {
+    if (stopFlag && stopFlag->load(std::memory_order_relaxed))
+        return SolveResult::Aborted;
+    
     int bestR{-1};
     int bestC{-1};
     int minOptions{10}; // 1~9보다 큰 초기값

@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import SudokuSolver
 
 Rectangle {
     id: cell
@@ -14,7 +13,7 @@ Rectangle {
     required property var candidates    // C++ CandidatesRole 수신
     required property bool isTarget     // C++ IsTargetRole 수신
     required property bool isGiven      // C++ isGivenRole 수신
-    required property int stepState     // 0: None, 1: Selecting, 2: Trying, 3: DeadEnd, 4: Backtracking
+    required property int stepState     // SudokuSolver.StepState 열거값
     required property int tryingValue
     required property SudokuBackend backend
     required property var parentGrid
@@ -48,10 +47,10 @@ Rectangle {
     // 타겟 셀일 때 연한 파란색 하이라이트
     color: {
         if (cell.isTarget) {
-            if (cell.stepState === 1) return "#e8f4fd"; // Selecting: 연한 하늘색
-            if (cell.stepState === 3) return "#fadbd8"; // DeadEnd: 연한 빨강
-            if (cell.stepState === 4) return "#fdebd0"; // Backtracking: 연한 주황
-            if (cell.stepState === 5) return "#f3e8ff"; // Scanning: 연한 보라
+            if (cell.stepState === SudokuSolver.Selecting) return "#e8f4fd";
+            if (cell.stepState === SudokuSolver.DeadEnd) return "#fadbd8";
+            if (cell.stepState === SudokuSolver.Backtracking) return "#fdebd0";
+            if (cell.stepState === SudokuSolver.Scanning) return "#f3e8ff";
             return "#d6e4ff"
         }
         if (inputField.activeFocus) return "#d6e4ff"
@@ -73,9 +72,9 @@ Rectangle {
 
     border.color: {
         if (cell.isTarget) {
-            if (cell.stepState === 3) return "#e74c3c"; // DeadEnd
-            if (cell.stepState === 4) return "#e67e22"; // Backtracking
-            if (cell.stepState === 5) return "#8e44ad"; // Scanning (보라)
+            if (cell.stepState === SudokuSolver.DeadEnd) return "#e74c3c";
+            if (cell.stepState === SudokuSolver.Backtracking) return "#e67e22";
+            if (cell.stepState === SudokuSolver.Scanning) return "#8e44ad";
             return "#2980b9";                           // Selecting / Trying
         }
         return "#bdc3c7";
@@ -108,7 +107,7 @@ Rectangle {
                 color: {
                     if (!cell.isTarget) return "#7f8c8d";
                     if (cell.tryingValue === num) {
-                        return (cell.stepState === 4) ? "#c0392b" : "#d35400";
+                        return (cell.stepState === SudokuSolver.Backtracking) ? "#c0392b" : "#d35400";
                     }
                     return "#1f618d";
                 }
@@ -125,7 +124,7 @@ Rectangle {
     // [DeadEnd 시각화] 후보가 0개여서 막다른 길에 도달했을 때 경고 표시
     Text {
         anchors.centerIn: parent
-        visible: cell.isTarget && cell.stepState === 3 && cell.value === 0
+        visible: cell.isTarget && cell.stepState === SudokuSolver.DeadEnd && cell.value === 0
         text: "✕"
         font.pixelSize: 22
         font.bold: true
@@ -146,8 +145,8 @@ Rectangle {
         selectByMouse: false
         color: {
             if (cell.isError) return "red";
-            if (cell.isTarget && cell.stepState === 4) return "#c0392b";    // 백트래킹 실패 숫자
-            if (cell.isTarget && cell.stepState === 2) return "#1d6fa5";    // 현재 대입 시도 숫자
+            if (cell.isTarget && cell.stepState === SudokuSolver.Backtracking) return "#c0392b";  // 백트래킹 실패 숫자
+            if (cell.isTarget && cell.stepState === SudokuSolver.Trying) return "#1d6fa5";        // 현재 대입 시도 숫자
             if (!cell.isGiven) return "#2471a3";                            // solver가 채운 숫자
             return "#2c3e50";                                               // 초기/사용자 숫자
         }

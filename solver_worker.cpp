@@ -45,6 +45,7 @@ void SolverWorker::process()
 
     if(m_jobType == JobType::Solve) {
         m_accumulatedOverheadTime = std::chrono::nanoseconds(0);
+        m_pendingCriticalStep.reset();
 
         // 1. 전체 풀이에  걸린 총 벽시계 시간 측정 시작
         auto totalStart = std::chrono::steady_clock::now();
@@ -128,15 +129,19 @@ bool SolverWorker::processStep(const StepInfo& info)
     }
 
     // 2. UI 갱신 (Throttling)
-    const bool isCriticalStep {(info.state == StepState::DeadEnd || info.state == StepState::Backtracking)};
+    const bool isCriticalStep {info.state == StepState::DeadEnd || info.state == StepState::Backtracking};
+    const bool tick{m_delay > THROTTLING_DELAY_THRESHOLD_MS || m_updateTimer.elapsed() >= UI_UPDATE_INTERVAL_MS};
     
-    if(m_delay > THROTTLING_DELAY_THRESHOLD_MS || isCriticalStep || m_updateTimer.elapsed() >= UI_UPDATE_INTERVAL_MS) {
+    if(tick) {
         auto emitStart = std::chrono::steady_clock::now();
         
-        emit stepUpdated(info);
+        emit stepUpdated((!isCriticalStep && m_pendingCriticalStep) ? *m_pendingCriticalStep : info);
 
+        m_pendingCriticalStep.reset();
         m_updateTimer.restart();
         m_accumulatedOverheadTime += (std::chrono::steady_clock::now() - emitStart); // 시그널 오버헤드 합산
+    } else if (isCriticalStep) {
+        m_pendingCriticalStep = info;
     }
 
     // 3. 지연 (Smart Sleep)

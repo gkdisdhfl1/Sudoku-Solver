@@ -19,17 +19,17 @@ Rectangle {
 
     color: {
         if (!root.isActive) return "#f4f6f7";
-        if (root.stepState === 3) return "#fdedec"; // DeadEnd
-        if (root.stepState === 4) return "#fef5e7"; // Backtracking
-        if (root.stepState === 5) return "#f5eef8"; // Scanning
+        if (root.stepState === SudokuSolver.DeadEnd) return "#fdedec";
+        if (root.stepState === SudokuSolver.Backtracking) return "#fef5e7";
+        if (root.stepState === SudokuSolver.Scanning) return "#f5eef8";
         return "#eaf2f8";                           // Selecting / Trying
     }
     radius: 8
     border.color: {
         if (!root.isActive) return "#dce1e5";
-        if (root.stepState === 3) return "#e74c3c";
-        if (root.stepState === 4) return "#f39c12";
-        if (root.stepState === 5) return "#9b59b6";
+        if (root.stepState === SudokuSolver.DeadEnd) return "#e74c3c";
+        if (root.stepState === SudokuSolver.Backtracking) return "#f39c12";
+        if (root.stepState === SudokuSolver.Scanning) return "#9b59b6";
         return "#85c1e9";
     }
     border.width: 1
@@ -47,11 +47,11 @@ Rectangle {
             Layout.preferredWidth: badgeText.implicitWidth + 16
             radius: 4
             color: {
-                if (root.stepState === 1) return "#2980b9"; // 후보 탐색
-                if (root.stepState === 2) return "#27ae60"; // 대입 시도
-                if (root.stepState === 3) return "#c0392b"; // 모순 감지
-                if (root.stepState === 4) return "#d35400"; // 백트래킹
-                if (root.stepState === 5) return "#8e44ad"; // 최소 탐색
+                if (root.stepState === SudokuSolver.Selecting)      return "#2980b9"; 
+                if (root.stepState === SudokuSolver.Trying)         return "#27ae60"; 
+                if (root.stepState === SudokuSolver.DeadEnd)        return "#c0392b"; 
+                if (root.stepState === SudokuSolver.Backtracking)   return "#d35400"; 
+                if (root.stepState === SudokuSolver.Scanning)       return "#8e44ad"; 
 
                 
                 return "#7f8c8d";
@@ -63,11 +63,11 @@ Rectangle {
                 font.bold: true
                 color: "#ffffff"
                 text: {
-                    if (root.stepState === 1) return "후보 탐색";
-                    if (root.stepState === 2) return "대입 시도";
-                    if (root.stepState === 3) return "모순 감지!";
-                    if (root.stepState === 4) return "백트래킹";
-                    if (root.stepState === 5) return "최소 탐색";
+                    if (root.stepState === SudokuSolver.Selecting)    return "후보 탐색";
+                    if (root.stepState === SudokuSolver.Trying)       return "대입 시도";
+                    if (root.stepState === SudokuSolver.DeadEnd)      return "모순 감지!";
+                    if (root.stepState === SudokuSolver.Backtracking) return "백트래킹";
+                    if (root.stepState === SudokuSolver.Scanning)     return "최소 탐색";
                     return "진행 중";
                 }
             }
@@ -81,9 +81,9 @@ Rectangle {
             font.bold: true
             color: {
                 if (!root.isActive) return "#7f8c8d";
-                if (root.stepState === 3) return "#c0392b";
-                if (root.stepState === 4) return "#d35400";
-                if (root.stepState === 5) return "#6c3483";
+                if (root.stepState === SudokuSolver.DeadEnd)      return "#c0392b";
+                if (root.stepState === SudokuSolver.Backtracking) return "#d35400";
+                if (root.stepState === SudokuSolver.Scanning)     return "#6c3483";
                 return "#2c3e50";
             }
             text: {
@@ -93,11 +93,11 @@ Rectangle {
 
                 const r = root.backend.targetRow + 1;
                 const c = root.backend.targetCol + 1;
-                if (root.stepState === 1) return `Cell (${r}, ${c}) 최소 후보 (${root.backend.targetCandidates.length}개) 선택`;
-                if (root.stepState === 2) return `Cell (${r}, ${c}) ⟵ '${root.backend.tryingValue}'대입`;
-                if (root.stepState === 3) return `Cell (${r}, ${c}) 가능한 후보 없음! (되돌아감)`;
-                if (root.stepState === 4) return `Cell (${r}, ${c}) ✕ '${root.backend.tryingValue}'실패 (백트래킹)`;
-                if (root.stepState === 5) return `Cell (${r}, ${c}) 최소 후보 갱신`
+                if (root.stepState === SudokuSolver.Selecting)    return `Cell (${r}, ${c}) 최소 후보 (${root.backend.targetCandidates.length}개) 선택`;
+                if (root.stepState === SudokuSolver.Trying)       return `Cell (${r}, ${c}) ⟵ '${root.backend.tryingValue}'대입`;
+                if (root.stepState === SudokuSolver.DeadEnd)      return `Cell (${r}, ${c}) 가능한 후보 없음! (되돌아감)`;
+                if (root.stepState === SudokuSolver.Backtracking) return `Cell (${r}, ${c}) ✕ '${root.backend.tryingValue}'실패 (백트래킹)`;
+                if (root.stepState === SudokuSolver.Scanning)     return `Cell (${r}, ${c}) 최소 후보 갱신`
                 return root.backend.statusMessage;
             }
         }
@@ -119,7 +119,7 @@ Rectangle {
                     Layout.preferredWidth: 18
                     radius: 4
                     color: {
-                        if (isCurrent) return (root.stepState === 4) ? "#e74c3c" : "#2980b9";
+                        if (isCurrent) return (root.stepState === SudokuSolver.Backtracking) ? "#e74c3c" : "#2980b9";
                         if (isCand) return "#ffffff";
                         return "transparent";
                     }

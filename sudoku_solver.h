@@ -15,33 +15,7 @@ enum class SolveResult {
     Aborted
 };
 
-// 시각화 단계 상태 정의
-enum class StepState {
-    None = 0,
-    Selecting,      // 타겟 셀 선정 및 후보 탐색
-    Trying,         // 후보 숫자 대입 시도 중
-    DeadEnd,        // 넣을 수 있는 후보가 없음 (모순/막다른 길 감지)
-    Backtracking,   // 하위 탐색 실패로 인해 대입했던 값을 취소하고 되돌아감
-    Scanning        // MRV 최소 후보 셀 갱신 시점 탐색 표시
-};
-
-// =======================================================================
-// StepInfo: 탐색 단계 상태 전달 및 스레드 간 비동기 전송을 위한 통합 데이터 객체
-//
-// - QVector의 암시적 공유(Copy-on-Write)를 지원하여 값 복사 비용이 O(1)으로 가벼움.
-// - Q_DECLARE_METATYPE 등록을 통해 스레드 간 큐 전송(QueuedConnection) 및 보관이 안전함.
-// =======================================================================
-struct StepInfo {
-    QVector<QVector<int>> board{};      // 필수: 현재 9x9 보드 상태
-    int targetRow{-1};                  // 현재 주목 중인 행
-    int targetCol{-1};                  // 현재 주목 중인 열
-    QVector<int> candidates{};          // MRV 등 후보 숫자 목록
-    StepState state{StepState::None};   // 현재 단계 상태
-    int tryingValue{0};                 // 시도 중이거나 백트래킹 중인 숫자
-    QString extraMessage{};             // 알고리즘 상태 설명 텍스트
-};
-Q_DECLARE_METATYPE(StepInfo)
-
+struct StepInfo;
 using StepCallback = std::function<bool(const StepInfo& info)>;
 
 class SudokuSolver
@@ -55,6 +29,17 @@ public:
         MRV, // Minimum Remaining Values 휴리스틱
     };
     Q_ENUM(SolveAlgorithm)
+
+    // 시각화 단계 상태 정의 (QML에서 SudokuSolver.DeadEnd 등으로 접근)
+    enum class StepState {
+        None = 0,
+        Selecting,      // 타겟 셀 선정 완료
+        Trying,         // 후보 숫자 대입 시도 중
+        DeadEnd,        // 넣을 수 있는 후보가 없음 (모순/막다른 길 감지)
+        Backtracking,   // 하위 탐색 실패로 인해 대입했던 값을 취소하고 되돌아감
+        Scanning        // MRV 최소 후보 셀 갱신 시점 탐색 표시
+    };
+    Q_ENUM(StepState)
 
     explicit SudokuSolver();
 
@@ -91,6 +76,25 @@ private:
 
     static std::mt19937& get_thread_local_generator();
 };
+
+using StepState = SudokuSolver::StepState;
+
+// =======================================================================
+// StepInfo: 탐색 단계 상태 전달 및 스레드 간 비동기 전송을 위한 통합 데이터 객체
+//
+// - QVector의 암시적 공유(Copy-on-Write)를 지원하여 값 복사 비용이 O(1)으로 가벼움.
+// - Q_DECLARE_METATYPE 등록을 통해 스레드 간 큐 전송(QueuedConnection) 및 보관이 안전함.
+// =======================================================================
+struct StepInfo {
+    QVector<QVector<int>> board{};      // 필수: 현재 9x9 보드 상태
+    int targetRow{-1};                  // 현재 주목 중인 행
+    int targetCol{-1};                  // 현재 주목 중인 열
+    QVector<int> candidates{};          // MRV 등 후보 숫자 목록
+    StepState state{StepState::None};   // 현재 단계 상태
+    int tryingValue{0};                 // 시도 중이거나 백트래킹 중인 숫자
+    QString extraMessage{};             // 알고리즘 상태 설명 텍스트
+};
+Q_DECLARE_METATYPE(StepInfo)
 
 // [Qt 6 공식 QML Enum 네임스페이스 등록 구조체]
 // SudokuSolver 클래스를 건드리지 않고 QML에서 'SudokuSolver.MRV'로 안전하게 등록함
