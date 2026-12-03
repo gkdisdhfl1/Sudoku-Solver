@@ -42,10 +42,6 @@ void SolverWorker::process()
         return processStep(info);
     };
 
-    // 비시각화 전용 중단 체크 콜백
-    StepCallback stopOnlyCallback = [this](const StepInfo&) -> bool {
-        return !m_stopRequested;
-    };
 
     if(m_jobType == JobType::Solve) {
         m_accumulatedOverheadTime = std::chrono::nanoseconds(0);
@@ -55,10 +51,9 @@ void SolverWorker::process()
 
         if (m_visualize) {
             m_updateTimer.start();
-            result = solver.solve(m_board, m_algorithm, universalCallback, m_showMrvScan);
-            emit stepUpdated(StepInfo{m_board});
+            result = solver.solve(m_board, m_algorithm, universalCallback, m_showMrvScan, &m_stopRequested);
         } else {
-            result = solver.solve(m_board, m_algorithm, stopOnlyCallback);
+            result = solver.solve(m_board, m_algorithm, nullptr, false, &m_stopRequested);
         }
 
         auto totalEnd = std::chrono::steady_clock::now();
@@ -74,6 +69,10 @@ void SolverWorker::process()
             std::chrono::duration_cast<std::chrono::milliseconds>(pureElapsed).count()
         );
 
+        // 모드와 무관하게 최종 보드 1회 전달 
+        // finished보다 먼저 큐잉되어야 handleWorkerFinished()가 최종 보드 기준으로 캐시/에러를 계산함
+        emit stepUpdated(StepInfo{m_board});
+
         if (result == SolveResult::Success) {
             // 성공 : elapsedMs 데이터 주입
             emit finished(m_jobType, static_cast<int>(pureElapsedMs));
@@ -82,7 +81,7 @@ void SolverWorker::process()
             emit finished(m_jobType, std::unexpected<SolveResult>(result));
         }
     } else if(m_jobType == JobType::Generate) {
-        bool success = solver.generate(m_board, m_difficulty, stopOnlyCallback);
+        bool success = solver.generate(m_board, m_difficulty, nullptr, &m_stopRequested);
         emit stepUpdated(StepInfo{m_board});
 
         if (success) {

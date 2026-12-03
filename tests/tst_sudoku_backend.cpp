@@ -16,6 +16,7 @@ private slots:
     void testClearResetsErrorsAtomically();
     void testSetCellEmitsDataChangedForPeers();
     void testVisualizationRolesAndTargetCandidates();
+    void testSolveWithoutVisualizationUpdatesBoard();
 };
 
 void TestSudokuBackend::initTestCase()
@@ -207,6 +208,26 @@ void TestSudokuBackend::testVisualizationRolesAndTargetCandidates()
     QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::StepStateRole).toInt(), static_cast<int>(StepState::Trying));
     QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::TryingValueRole).toInt(), 3);
     QCOMPARE(backend.data(backend.index(2, 0), SudokuBackend::StepStateRole).toInt(), static_cast<int>(StepState::None));
+}
+
+void TestSudokuBackend::testSolveWithoutVisualizationUpdatesBoard()
+{
+    SudokuBackend backend;
+    backend.setVisualize(false);
+    backend.setCell(0, 5); // 간단한 초기 단서
+
+    QSignalSpy finishedSpy(&backend, &SudokuBackend::solveFinished);
+    backend.solve();
+
+    QTRY_COMPARE(finishedSpy.count(), 1);
+    QCOMPARE(finishedSpy.takeFirst().at(0).toInt(), 0); // 0 == Success
+
+    // 비시각화 풀이 후에도 81개 셀 모두 1~9 유효 숫자로 채워져야 함
+    for (int i{0}; i < 81; ++i) {
+        const int val = backend.data(backend.index(i, 0), SudokuBackend::ValueRole).toInt();
+        QVERIFY2(val >= 1 && val <= 9, qPrintable(QStringLiteral("Cell %1 remained empty after solve").arg(i)));
+    }
+    QVERIFY(!backend.hasErrors());
 }
 
 QTEST_GUILESS_MAIN(TestSudokuBackend)

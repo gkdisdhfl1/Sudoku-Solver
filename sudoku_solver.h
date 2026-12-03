@@ -4,6 +4,7 @@
 #include <QVector>
 #include <functional>
 #include <random>
+#include <atomic>
 #include <QObject>
 #include <qtqml/qqmlregistration.h>
 
@@ -66,21 +67,24 @@ public:
     SolveResult solve(QVector<QVector<int>> &board,
         SolveAlgorithm algorithm = SolveAlgorithm::BackTracking,
         StepCallback callback = nullptr,
-        bool showMrvScan = false
+        bool showMrvScan = false,
+        const std::atomic_bool* stopFlag = nullptr
     );
 
     // 퍼즐 생성
-    bool generate(QVector<QVector<int>> &board, int difficulty, StepCallback callback = nullptr);
+    bool generate(QVector<QVector<int>> &board, int difficulty,
+        StepCallback callback = nullptr,
+        const std::atomic_bool* stopFlag = nullptr);
 
     // 유일해 검증 함수
     bool hasUniqueSolution(QVector<QVector<int>>& board);
 
 private:
-    SolveResult solveBacktracking(QVector<QVector<int>> &board, StepCallback callback, int idx = 0);
+    SolveResult solveBacktracking(QVector<QVector<int>> &board, StepCallback callback, const std::atomic_bool* stopFlag, int idx = 0);
 
-    SolveResult solveRandomly(QVector<QVector<int>> &board, StepCallback callback, int idx = 0);
+    SolveResult solveRandomly(QVector<QVector<int>> &board, StepCallback callback, const std::atomic_bool* stopFlag, int idx = 0);
 
-    SolveResult solveMRV(QVector<QVector<int>>& board, StepCallback callback = nullptr, bool showMrvScan = false);
+    SolveResult solveMRV(QVector<QVector<int>>& board, StepCallback callback = nullptr, bool showMrvScan = false, const std::atomic_bool* stopFlag = nullptr);
 
     // 해의 개수를 세기 위한 재귀 백트래킹 함수 (최대 2개까지만 카운트)
     int countSolutions(QVector<QVector<int>>& board, int maxCount, int idx = 0);

@@ -50,7 +50,9 @@ QVector<int> SudokuSolver::getCandidates(const QVector<QVector<int>> &board, int
     return validNums;
 }
 
-SolveResult SudokuSolver::solve(QVector<QVector<int>> &board, SolveAlgorithm algorithm, StepCallback callback, bool showMrvScan)
+SolveResult SudokuSolver::solve(QVector<QVector<int>> &board, SolveAlgorithm algorithm,
+                                StepCallback callback, bool showMrvScan,
+                                const std::atomic_bool* stopFlag)
 {
     // 보드 규격(9x9), 숫자 범위(0~9) 및 초기 중복 검사
     if (board.size() != 9) return SolveResult::Failed;
@@ -67,24 +69,25 @@ SolveResult SudokuSolver::solve(QVector<QVector<int>> &board, SolveAlgorithm alg
 
     switch (algorithm) {
         case SolveAlgorithm::BackTracking:
-            return solveBacktracking(board, callback, 0);
+            return solveBacktracking(board, callback, stopFlag, 0);
 
         case SolveAlgorithm::Randomly:
-            return solveRandomly(board, callback, 0);
+            return solveRandomly(board, callback, stopFlag, 0);
         case SolveAlgorithm::MRV:
-            return solveMRV(board, callback, showMrvScan);        
+            return solveMRV(board, callback, showMrvScan, stopFlag);        
     }
     Q_UNREACHABLE();
 }
 
-bool SudokuSolver::generate(QVector<QVector<int>> &board, int difficulty, StepCallback callback)
+bool SudokuSolver::generate(QVector<QVector<int>> &board, int difficulty,
+                            StepCallback callback, const std::atomic_bool* stopFlag)
 {
     // 1. 보드 초기화
     for (int i{0}; i < 9; ++i)
         board[i].fill(0);
 
     // 2. 스도쿠 판 무작위 채우기
-    SolveResult result = solveRandomly(board, callback);
+    SolveResult result = solveRandomly(board, callback, stopFlag);
     if (result != SolveResult::Success) {
         return false;
     }
@@ -103,7 +106,7 @@ bool SudokuSolver::generate(QVector<QVector<int>> &board, int difficulty, StepCa
     for (int idx : indices) {
         // 루프 진입 시마다 중단 요청 여부 체크
         // 없으면 유일해 검증 중 중단이 불가능
-        if (callback && !callback({board})) {
+        if ((stopFlag && stopFlag->load(std::memory_order_relaxed)) || (callback && !callback({board}))) {
             return false;
         }
 
@@ -137,8 +140,10 @@ bool SudokuSolver::hasUniqueSolution(QVector<QVector<int>> &board)
 
 // --- private ---
 
-SolveResult SudokuSolver::solveBacktracking(QVector<QVector<int>> &board, StepCallback callback, int idx)
+SolveResult SudokuSolver::solveBacktracking(QVector<QVector<int>> &board, StepCallback callback, const std::atomic_bool* stopFlag, int idx)
 {
+    if (stopFlag && stopFlag->load(std::memory_order_relaxed))
+        return SolveResult::Aborted;
     if (idx >= 81)
         return SolveResult::Success;
 
@@ -151,20 +156,14 @@ SolveResult SudokuSolver::solveBacktracking(QVector<QVector<int>> &board, StepCa
                 board[r][c] = num;
 
                 // 시각화 및 중단 훅
-                if (callback && 
-                    !callback({board,
-                         r, 
-                         c, 
-                         {}, 
-                         StepState::Trying,
-                         num, 
-                         QStringLiteral("Trying %1").arg(num)
-                        })) {
-                            board[r][c] = 0;             // 중단 즉시 자신이 넣었던 값을 0으로 리셋
-                            return SolveResult::Aborted; // 사용자가 중단 요청
+                if (callback && callback({board, r, c, {}, StepState::Trying, num})) {
+                    board[r][c] = 0;             // 중단 즉시 자신이 넣었던 값을 0으로 리셋
+                    return SolveResult::Aborted; // 사용자가 중단 요청
                 }
+            
+            
 
-                SolveResult result = solveBacktracking(board, callback, idx + 1);
+                SolveResult result = solveBacktracking(board, callback, stopFlag, idx + 1);
                 if (result == SolveResult::Success)
                     return SolveResult::Success;
 
@@ -175,43 +174,29 @@ SolveResult SudokuSolver::solveBacktracking(QVector<QVector<int>> &board, StepCa
                 }
 
                 // 실패 시 보드 값을 지우기 전에 실패한 숫자(num)을 유지한 채 Backtracking 콜백 먼저 호출
-                if (callback 
-                    && !callback({board, 
-                        r, 
-                        c, 
-                        {}, 
-                        StepState::Backtracking, 
-                        num, 
-                        QStringLiteral("Backtracking from %1").arg(num)
-                    })) {
-                        board[r][c] = 0;
-                        return SolveResult::Aborted;
+                if (callback && !callback({board, r, c, {}, StepState::Backtracking, num})) {
+                    board[r][c] = 0;
+                    return SolveResult::Aborted;
                 }
 
                 board[r][c] = 0;
             }
         }
 
-        if (callback &&
-            !callback({board, 
-                r, 
-                c, 
-                {}, 
-                StepState::DeadEnd, 
-                0, 
-                QStringLiteral("No valid number! Dead-end")
-            }))
-                return SolveResult::Aborted;
+        if (callback && !callback({board, r, c, {}, StepState::DeadEnd, 0}))
+            return SolveResult::Aborted;
 
         return SolveResult::Failed;
     } else {
         // 채워진 칸은 다음 인덱스로 즉시 건너뜀
-        return solveBacktracking(board, callback, idx + 1);
+        return solveBacktracking(board, callback, stopFlag, idx + 1);
     }
 }
 
-SolveResult SudokuSolver::solveRandomly(QVector<QVector<int>> &board, StepCallback callback, int idx)
+SolveResult SudokuSolver::solveRandomly(QVector<QVector<int>> &board, StepCallback callback, const std::atomic_bool* stopFlag, int idx)
 {
+    if (stopFlag && stopFlag->load(std::memory_order_relaxed))
+        return SolveResult::Aborted;
     if (idx >= 81)
         return SolveResult::Success;
 
@@ -226,19 +211,12 @@ SolveResult SudokuSolver::solveRandomly(QVector<QVector<int>> &board, StepCallba
             if (isValid(board, r, c, num)) {
                 board[r][c] = num;
 
-                if (callback && 
-                    !callback({board, 
-                        r, 
-                        c, 
-                        {}, 
-                        StepState::Trying, 
-                        num, 
-                        QStringLiteral("Trying %1").arg(num)})) {
-                            board[r][c] = 0;
-                            return SolveResult::Aborted;
+                if (callback && !callback({board, r, c, {}, StepState::Trying, num})) {
+                    board[r][c] = 0;
+                    return SolveResult::Aborted;
                 }
 
-                SolveResult result = solveRandomly(board, callback, idx + 1);
+                SolveResult result = solveRandomly(board, callback, stopFlag, idx + 1);
                 if (result == SolveResult::Success)
                     return SolveResult::Success;
 
@@ -248,40 +226,24 @@ SolveResult SudokuSolver::solveRandomly(QVector<QVector<int>> &board, StepCallba
                     return SolveResult::Aborted;
                 }
 
-                if (callback && 
-                    !callback({board, 
-                        r, 
-                        c, 
-                        {}, 
-                        StepState::Backtracking, 
-                        num, 
-                        QStringLiteral("Backtracking from %1").arg(num)
-                    })) {
-                        board[r][c] = 0;
-                        return SolveResult::Aborted;
+                if (callback && !callback({board, r, c, {}, StepState::Backtracking, num})) {
+                    board[r][c] = 0;
+                    return SolveResult::Aborted;
                 }
 
                 board[r][c] = 0; // backtrack
             }
         }
-        if (callback && 
-            !callback({board, 
-                r, 
-                c, 
-                {}, 
-                StepState::DeadEnd, 
-                0, 
-                QStringLiteral("No valid number! Dead-end")
-            }))
-                return SolveResult::Aborted;
+        if (callback && !callback({board, r, c, {}, StepState::DeadEnd, 0}))
+            return SolveResult::Aborted;
 
         return SolveResult::Failed;
     } else {
-        return solveRandomly(board, callback, idx + 1);
+        return solveRandomly(board, callback, stopFlag, idx + 1);
     }
 }
 
-SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback callback, bool showMrvScan)
+SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback callback, bool showMrvScan, const std::atomic_bool* stopFlag)
 {
     int bestR{-1};
     int bestC{-1};
@@ -296,15 +258,7 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
 
                 // 막다른 골목(들어갈 수 있는 숫자가 0개) 발견 시 즉시 백트랙
                 if (validNums.isEmpty()) {
-                    if (callback &&
-                        !callback({board, 
-                        r,
-                        c,
-                        {},
-                        StepState::DeadEnd,
-                        0,
-                        QStringLiteral("Conflict! 0 candidates left")
-                    })) {
+                    if (callback && !callback({board, r, c, {}, StepState::DeadEnd, 0})) {
                         return SolveResult::Aborted;
                     }
                     
@@ -318,18 +272,8 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
                     bestC = c;
                     bestValidNums = validNums;
 
-                    if (showMrvScan && callback && 
-                        !callback({
-                            board,
-                            r,
-                            c,
-                            validNums,
-                            StepState::Scanning,
-                            0,
-                            QStringLiteral("Scanning: min %1 candidates").arg(minOptions)
-                        })) {
-                            return SolveResult::Aborted;
-                        }
+                    if (showMrvScan && callback && !callback({board, r, c, validNums, StepState::Scanning, 0}))
+                        return SolveResult::Aborted;
 
                     // 1개만 가능한 제약 최상위 셀을 찾았다면 탐색 중단하고 즉시 선택 (최적화)
                     if (minOptions == 1) break;
@@ -346,14 +290,7 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
 
     // 후보 숫자가 정해지면 외부 콜백으로 전파
     if (callback) {
-        if (!callback({board, 
-            bestR, 
-            bestC, 
-            bestValidNums,
-            StepState::Selecting,
-            0,
-            QStringLiteral("Target Selected")
-        })) {
+        if (!callback({board, bestR, bestC, bestValidNums, StepState::Selecting, 0})) {
             return SolveResult::Aborted;
         }
     }
@@ -362,19 +299,12 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
     for (int num : bestValidNums) {
         board[bestR][bestC] = num;
 
-        if (callback && !callback({board, 
-            bestR, 
-            bestC, 
-            bestValidNums,
-            StepState::Trying,
-            num,
-            QStringLiteral("Trying %1").arg(num)
-        })) {
+        if (callback && !callback({board, bestR, bestC, bestValidNums, StepState::Trying, num})) {
             board[bestR][bestC] = 0;
             return SolveResult::Aborted;            
         }
 
-        SolveResult result = solveMRV(board, callback, showMrvScan);
+        SolveResult result = solveMRV(board, callback, showMrvScan, stopFlag);
         if (result == SolveResult::Success)
             return SolveResult::Success;
 
@@ -384,31 +314,16 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
         }
 
         // 값을 0으로 비우기 전에 실패한 숫자(num)를 유지한 채 Backtracking 콜백 호출
-        if (callback &&
-            !callback({board, 
-                bestR, 
-                bestC, 
-                bestValidNums, 
-                StepState::Backtracking, 
-                num, 
-                QStringLiteral("Backtracking from %1").arg(num)
-            })) {
-                board[bestR][bestC] = 0;
-                return SolveResult::Aborted;
+        if (callback && !callback({board, bestR, bestC, bestValidNums, StepState::Backtracking, num})) {
+            board[bestR][bestC] = 0;
+            return SolveResult::Aborted;
         }
 
         board[bestR][bestC] = 0; // backtrack
     }
-        if (callback && !callback({
-            board, 
-            bestR, 
-            bestC, 
-            {}, 
-            StepState::DeadEnd, 
-            0, 
-            QStringLiteral("All candidates exhausted")
-    }))
-        return SolveResult::Aborted;
+        if (callback && !callback({board, bestR, bestC, {}, StepState::DeadEnd, 0})) {
+            return SolveResult::Aborted;
+        }
 
     return SolveResult::Failed;
 }
