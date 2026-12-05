@@ -51,6 +51,7 @@ Rectangle {
             if (cell.stepState === SudokuSolver.DeadEnd) return "#fadbd8";
             if (cell.stepState === SudokuSolver.Backtracking) return "#fdebd0";
             if (cell.stepState === SudokuSolver.Scanning) return "#f3e8ff";
+            if (cell.stepState === SudokuSolver.Exhausted) return "#f2f4f4";
             return "#d6e4ff"
         }
         if (inputField.activeFocus) return "#d6e4ff"
@@ -75,6 +76,7 @@ Rectangle {
             if (cell.stepState === SudokuSolver.DeadEnd) return "#e74c3c";
             if (cell.stepState === SudokuSolver.Backtracking) return "#e67e22";
             if (cell.stepState === SudokuSolver.Scanning) return "#8e44ad";
+            if (cell.stepState === SudokuSolver.Exhausted) return "#7f8c8d";
             return "#2980b9";                           // Selecting / Trying
         }
         return "#bdc3c7";

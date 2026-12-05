@@ -257,14 +257,27 @@ void SudokuBackend::clear()
     recalculateAllCandidates();
 
     // 뷰가 읽기 전에 에러 상태도 미리 초기화
-    bool wasErrors = m_errorCells.any();
+    const bool wasErrors = m_errorCells.any();
+    const bool hadStepState = (m_targetIndex != -1 || m_stepState != StepState::None || m_tryingValue != 0 || !m_targetCandidates.isEmpty());
+    const bool hadStatusMessage = !m_statusMessage.isEmpty();
+
     m_errorCells.reset();
     m_isGiven.reset();
+    m_targetIndex = -1;
+    m_tryingValue = 0;
+    m_targetCandidates.clear();
+    m_statusMessage.clear();
     endResetModel();
 
-    // 에러 상태가 변경되었음을 알리는 프로퍼티 신호 방출
+    // 상태가 실제로 변경되었을 때만 프로퍼티 신호 방출
     if (wasErrors) {
         emit hasErrorsChanged();
+    }
+    if (hadStepState) {
+        emit stepInfoChanged();
+    }
+    if (hadStatusMessage) {
+        emit statusMessageChanged();
     }
 }
 

@@ -37,7 +37,8 @@ public:
         Trying,         // 후보 숫자 대입 시도 중
         DeadEnd,        // 넣을 수 있는 후보가 없음 (모순/막다른 길 감지)
         Backtracking,   // 하위 탐색 실패로 인해 대입했던 값을 취소하고 되돌아감
-        Scanning        // MRV 최소 후보 셀 갱신 시점 탐색 표시
+        Scanning,       // MRV 최소 후보 셀 갱신 시점 탐색 표시
+        Exhausted       // 셀의 모든 유효 후보를 시도했으나 전부 실패하여 상위 복귀
     };
     Q_ENUM(StepState)
 

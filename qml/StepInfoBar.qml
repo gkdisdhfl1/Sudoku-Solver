@@ -22,6 +22,7 @@ Rectangle {
         if (root.stepState === SudokuSolver.DeadEnd) return "#fdedec";
         if (root.stepState === SudokuSolver.Backtracking) return "#fef5e7";
         if (root.stepState === SudokuSolver.Scanning) return "#f5eef8";
+        if (root.stepState === SudokuSolver.Exhausted) return "#f2f4f4";
         return "#eaf2f8";                           // Selecting / Trying
     }
     radius: 8
@@ -30,6 +31,7 @@ Rectangle {
         if (root.stepState === SudokuSolver.DeadEnd) return "#e74c3c";
         if (root.stepState === SudokuSolver.Backtracking) return "#f39c12";
         if (root.stepState === SudokuSolver.Scanning) return "#9b59b6";
+        if (root.stepState === SudokuSolver.Exhausted) return "#95a5a6";
         return "#85c1e9";
     }
     border.width: 1
@@ -52,6 +54,7 @@ Rectangle {
                 if (root.stepState === SudokuSolver.DeadEnd)        return "#c0392b"; 
                 if (root.stepState === SudokuSolver.Backtracking)   return "#d35400"; 
                 if (root.stepState === SudokuSolver.Scanning)       return "#8e44ad"; 
+                if (root.stepState === SudokuSolver.Exhausted)      return "#7f8c8d";
 
                 
                 return "#7f8c8d";
@@ -63,11 +66,12 @@ Rectangle {
                 font.bold: true
                 color: "#ffffff"
                 text: {
-                    if (root.stepState === SudokuSolver.Selecting)    return "후보 탐색";
-                    if (root.stepState === SudokuSolver.Trying)       return "대입 시도";
-                    if (root.stepState === SudokuSolver.DeadEnd)      return "모순 감지!";
-                    if (root.stepState === SudokuSolver.Backtracking) return "백트래킹";
-                    if (root.stepState === SudokuSolver.Scanning)     return "최소 탐색";
+                    if (root.stepState === SudokuSolver.Selecting)      return "후보 탐색";
+                    if (root.stepState === SudokuSolver.Trying)         return "대입 시도";
+                    if (root.stepState === SudokuSolver.DeadEnd)        return "모순 감지!";
+                    if (root.stepState === SudokuSolver.Backtracking)   return "백트래킹";
+                    if (root.stepState === SudokuSolver.Scanning)       return "최소 탐색";
+                    if (root.stepState === SudokuSolver.Exhausted)      return  "후보 소진";
                     return "진행 중";
                 }
             }
@@ -81,9 +85,10 @@ Rectangle {
             font.bold: true
             color: {
                 if (!root.isActive) return "#7f8c8d";
-                if (root.stepState === SudokuSolver.DeadEnd)      return "#c0392b";
-                if (root.stepState === SudokuSolver.Backtracking) return "#d35400";
-                if (root.stepState === SudokuSolver.Scanning)     return "#6c3483";
+                if (root.stepState === SudokuSolver.DeadEnd)        return "#c0392b";
+                if (root.stepState === SudokuSolver.Backtracking)   return "#d35400";
+                if (root.stepState === SudokuSolver.Scanning)       return "#6c3483";
+                if (root.stepState === SudokuSolver.Exhausted)      return "#566573";
                 return "#2c3e50";
             }
             text: {
@@ -97,7 +102,8 @@ Rectangle {
                 if (root.stepState === SudokuSolver.Trying)       return `Cell (${r}, ${c}) ⟵ '${root.backend.tryingValue}'대입`;
                 if (root.stepState === SudokuSolver.DeadEnd)      return `Cell (${r}, ${c}) 가능한 후보 없음! (되돌아감)`;
                 if (root.stepState === SudokuSolver.Backtracking) return `Cell (${r}, ${c}) ✕ '${root.backend.tryingValue}'실패 (백트래킹)`;
-                if (root.stepState === SudokuSolver.Scanning)     return `Cell (${r}, ${c}) 최소 후보 갱신`
+                if (root.stepState === SudokuSolver.Scanning)     return `Cell (${r}, ${c}) 최소 후보 갱신`;
+                if (root.stepState === SudokuSolver.Exhausted)    return `Cell (${r}, ${c}) 모든 후보 실패 (상위 복귀)`;
                 return root.backend.statusMessage;
             }
         }

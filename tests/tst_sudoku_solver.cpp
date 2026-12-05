@@ -181,7 +181,7 @@ void TestSudokuSolver::testSolveVisualizationStepStates()
 {
     SudokuSolver solver;
     // 해가 없어 DeadEnd와 Backtracking을 모두 거치는 보드
-    QVector<QVector<int>> board = {
+    QVector<QVector<int>> unsolvableBoard = {
         {5, 1, 6, 8, 4, 9, 7, 3, 2},
         {3, 0, 7, 6, 0, 5, 0, 0, 0},
         {8, 0, 9, 7, 0, 0, 0, 6, 5},
@@ -193,32 +193,57 @@ void TestSudokuSolver::testSolveVisualizationStepStates()
         {7, 9, 1, 0, 5, 0, 6, 0, 8}
     };
 
-    bool sawSelecting{false}, sawTrying{false}, sawDeadEnd{false}, sawBacktracking{false};
-    bool backtrackKeptValue{true};
+    auto verifyUnsolvableFlow = [&](SudokuSolver::SolveAlgorithm algo, bool expectSelecting) {
+        auto board = unsolvableBoard;
+        bool sawSelecting{false}, sawTrying{false}, sawDeadEnd{false}, sawBacktracking{false}, sawExhausted{false};
+        bool backtrackKeptValue{true}, tryingKeptValue{true}, deadEndBeforeBacktrack{true};
+    
+        const auto result = solver.solve(board, algo, [&](const StepInfo& info) {
+            switch (info.state) {
+                case StepState::Selecting:
+                    sawSelecting = true;
+                    break;
+                case StepState::Trying:
+                    sawTrying = true;
+                    if (info.board[info.targetRow][info.targetCol] != info.tryingValue)
+                        tryingKeptValue = false;
+                    break;
+                case StepState::DeadEnd:
+                    sawDeadEnd = true;
+                    break;
+                case StepState::Exhausted:
+                    sawExhausted = true;
+                    break;
+                case StepState::Backtracking:
+                    // 최초 Backracking은 반드시 DeadEnd(모순 리프) 이후에 발생해야 함
+                    if (!sawBacktracking && !sawDeadEnd)
+                        deadEndBeforeBacktrack = false;
+                    sawBacktracking = true;
+                    // 실패 숫자를 지우기 전에 보드에 아직 남아 있어야 함
+                    if (info.board[info.targetRow][info.targetCol] != info.tryingValue)
+                        backtrackKeptValue = false;
+                    break;
+                default:
+                    break;
+            }
+            
+            return true;
+        });
+    
+        QCOMPARE(result, SolveResult::Failed);
+        if (expectSelecting) QVERIFY(sawSelecting);
+        QVERIFY(sawTrying);
+        QVERIFY(sawDeadEnd);
+        QVERIFY(sawExhausted);
+        QVERIFY(sawBacktracking);
+        QVERIFY(backtrackKeptValue);
+        QVERIFY(tryingKeptValue);
+        QVERIFY(deadEndBeforeBacktrack);
+    };
 
-    auto result = solver.solve(board, SudokuSolver::SolveAlgorithm::MRV, [&](const StepInfo& info) {
-        if (info.state == StepState::Selecting) sawSelecting = true;
-        if (info.state == StepState::Trying) {
-            sawTrying = true;
-            if (info.board[info.targetRow][info.targetCol] != info.tryingValue)
-                return false;
-        }
-        if (info.state == StepState::DeadEnd) sawDeadEnd = true;
-        if (info.state == StepState::Backtracking) {
-            sawBacktracking = true;
-            // 실패 숫자를 지우기 전에 보드에 아직 남아 있어야 함
-            if (info.board[info.targetRow][info.targetCol] != info.tryingValue)
-                backtrackKeptValue = false;
-        }
-        return true;
-    });
-
-    QCOMPARE(result, SolveResult::Failed);
-    QVERIFY(sawSelecting);
-    QVERIFY(sawTrying);
-    QVERIFY(sawDeadEnd);
-    QVERIFY(sawBacktracking);
-    QVERIFY(backtrackKeptValue);
+    verifyUnsolvableFlow(SudokuSolver::SolveAlgorithm::MRV, true);
+    verifyUnsolvableFlow(SudokuSolver::SolveAlgorithm::BackTracking, false);
+    verifyUnsolvableFlow(SudokuSolver::SolveAlgorithm::Randomly, false);
 
     // showMrvScan = true 시 최소 후보 갱신 스텝(Scanning) 발생 검증
     auto scanBoard = createSamplePuzzle();

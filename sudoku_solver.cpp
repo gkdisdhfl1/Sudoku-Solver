@@ -151,8 +151,10 @@ SolveResult SudokuSolver::solveBacktracking(QVector<QVector<int>> &board, StepCa
     int c{idx % 9};
 
     if (board[r][c] == 0) {
+        bool triedAny{false};
         for (int num{1}; num <= 9; ++num) {
             if (isValid(board, r, c, num)) {
+                triedAny = true;
                 board[r][c] = num;
 
                 // 시각화 및 중단 훅
@@ -161,8 +163,6 @@ SolveResult SudokuSolver::solveBacktracking(QVector<QVector<int>> &board, StepCa
                     return SolveResult::Aborted; // 사용자가 중단 요청
                 }
             
-            
-
                 SolveResult result = solveBacktracking(board, callback, stopFlag, idx + 1);
                 if (result == SolveResult::Success)
                     return SolveResult::Success;
@@ -183,7 +183,8 @@ SolveResult SudokuSolver::solveBacktracking(QVector<QVector<int>> &board, StepCa
             }
         }
 
-        if (callback && !callback({board, r, c, {}, StepState::DeadEnd, 0}))
+        const StepState failState{triedAny ? StepState::Exhausted : StepState::DeadEnd};
+        if (callback && !callback({board, r, c, {}, failState, 0}))
             return SolveResult::Aborted;
 
         return SolveResult::Failed;
@@ -207,8 +208,10 @@ SolveResult SudokuSolver::solveRandomly(QVector<QVector<int>> &board, StepCallba
         std::array<int, 9> nums = {1, 2, 3, 4, 5, 6, 7, 8, 9};
         std::shuffle(nums.begin(), nums.end(), get_thread_local_generator());
 
+        bool triedAny{false};
         for (int num : nums) {
             if (isValid(board, r, c, num)) {
+                triedAny = true;
                 board[r][c] = num;
 
                 if (callback && !callback({board, r, c, {}, StepState::Trying, num})) {
@@ -234,7 +237,9 @@ SolveResult SudokuSolver::solveRandomly(QVector<QVector<int>> &board, StepCallba
                 board[r][c] = 0; // backtrack
             }
         }
-        if (callback && !callback({board, r, c, {}, StepState::DeadEnd, 0}))
+
+        const StepState failState{triedAny ? StepState::Exhausted : StepState::DeadEnd};
+        if (callback && !callback({board, r, c, {}, failState, 0}))
             return SolveResult::Aborted;
 
         return SolveResult::Failed;
@@ -247,7 +252,7 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
 {
     if (stopFlag && stopFlag->load(std::memory_order_relaxed))
         return SolveResult::Aborted;
-    
+
     int bestR{-1};
     int bestC{-1};
     int minOptions{10}; // 1~9보다 큰 초기값
@@ -324,7 +329,7 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
 
         board[bestR][bestC] = 0; // backtrack
     }
-        if (callback && !callback({board, bestR, bestC, {}, StepState::DeadEnd, 0})) {
+        if (callback && !callback({board, bestR, bestC, {}, StepState::Exhausted, 0})) {
             return SolveResult::Aborted;
         }
 
