@@ -11,6 +11,7 @@ SolverWorker::SolverWorker(const QVector<QVector<int>> &board,
                            int delay,
                            int difficulty,
                            SudokuSolver::SolveAlgorithm algorithm,
+                           bool showMrvScan,
                            QObject *parent)
     : QObject{parent}
     , m_board(board)
@@ -19,6 +20,7 @@ SolverWorker::SolverWorker(const QVector<QVector<int>> &board,
     , m_delay(delay)
     , m_difficulty(difficulty)
     , m_algorithm(algorithm)
+    , m_showMrvScan(showMrvScan)
 {}
 
 void SolverWorker::requestStop()
@@ -40,23 +42,19 @@ void SolverWorker::process()
         return processStep(info);
     };
 
-    // 비시각화 전용 중단 체크 콜백
-    StepCallback stopOnlyCallback = [this](const StepInfo&) -> bool {
-        return !m_stopRequested;
-    };
 
     if(m_jobType == JobType::Solve) {
         m_accumulatedOverheadTime = std::chrono::nanoseconds(0);
+        m_pendingCriticalStep.reset();
 
         // 1. 전체 풀이에  걸린 총 벽시계 시간 측정 시작
         auto totalStart = std::chrono::steady_clock::now();
 
         if (m_visualize) {
             m_updateTimer.start();
-            result = solver.solve(m_board, m_algorithm, universalCallback);
-            emit stepUpdated(StepInfo{m_board});
+            result = solver.solve(m_board, m_algorithm, universalCallback, m_showMrvScan, &m_stopRequested);
         } else {
-            result = solver.solve(m_board, m_algorithm, stopOnlyCallback);
+            result = solver.solve(m_board, m_algorithm, nullptr, false, &m_stopRequested);
         }
 
         auto totalEnd = std::chrono::steady_clock::now();
@@ -72,8 +70,11 @@ void SolverWorker::process()
             std::chrono::duration_cast<std::chrono::milliseconds>(pureElapsed).count()
         );
 
+        // 모드와 무관하게 최종 보드 1회 전달 
+        // finished보다 먼저 큐잉되어야 handleWorkerFinished()가 최종 보드 기준으로 캐시/에러를 계산함
+        emit stepUpdated(StepInfo{m_board});
+
         if (result == SolveResult::Success) {
-            emit stepUpdated(StepInfo{m_board});
             // 성공 : elapsedMs 데이터 주입
             emit finished(m_jobType, static_cast<int>(pureElapsedMs));
         } else {
@@ -81,7 +82,7 @@ void SolverWorker::process()
             emit finished(m_jobType, std::unexpected<SolveResult>(result));
         }
     } else if(m_jobType == JobType::Generate) {
-        bool success = solver.generate(m_board, m_difficulty, stopOnlyCallback);
+        bool success = solver.generate(m_board, m_difficulty, nullptr, &m_stopRequested);
         emit stepUpdated(StepInfo{m_board});
 
         if (success) {
@@ -128,13 +129,19 @@ bool SolverWorker::processStep(const StepInfo& info)
     }
 
     // 2. UI 갱신 (Throttling)
-    if(m_delay > THROTTLING_DELAY_THRESHOLD_MS || m_updateTimer.elapsed() >= UI_UPDATE_INTERVAL_MS) {
+    const bool isCriticalStep {info.state == StepState::DeadEnd || info.state == StepState::Backtracking};
+    const bool tick{m_delay > THROTTLING_DELAY_THRESHOLD_MS || m_updateTimer.elapsed() >= UI_UPDATE_INTERVAL_MS};
+    
+    if(tick) {
         auto emitStart = std::chrono::steady_clock::now();
         
-        emit stepUpdated(info);
+        emit stepUpdated((!isCriticalStep && m_pendingCriticalStep) ? *m_pendingCriticalStep : info);
 
+        m_pendingCriticalStep.reset();
         m_updateTimer.restart();
         m_accumulatedOverheadTime += (std::chrono::steady_clock::now() - emitStart); // 시그널 오버헤드 합산
+    } else if (isCriticalStep) {
+        m_pendingCriticalStep = info;
     }
 
     // 3. 지연 (Smart Sleep)

@@ -3,16 +3,18 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import SudokuSolver
 
 Rectangle {
     id: cell
 
     required property int index
-    required property int value // display 롤에 바인딩된 변수
+    required property int value         // display 롤에 바인딩된 변수
     required property bool isError
-    required property var candidates // C++ CandidatesRole 수신
-    required property bool isTarget // C++ IsTargetRole 수신
+    required property var candidates    // C++ CandidatesRole 수신
+    required property bool isTarget     // C++ IsTargetRole 수신
+    required property bool isGiven      // C++ isGivenRole 수신
+    required property int stepState     // SudokuSolver.StepState 열거값
+    required property int tryingValue
     required property SudokuBackend backend
     required property var parentGrid
 
@@ -23,6 +25,7 @@ Rectangle {
 
     // 자신이 현재 포커스 대상인지 선언적 감지
     readonly property bool isFocusedCell: parentGrid.focusedIndex === cell.index
+    readonly property bool hasCandidates: cell.candidates && cell.candidates.length > 0
 
     onIsFocusedCellChanged: {
         if (isFocusedCell) {
@@ -36,38 +39,98 @@ Rectangle {
 
     implicitWidth: 48
     implicitHeight: 48
+    Layout.preferredWidth: 48
+    Layout.preferredHeight: 48
+    Layout.bottomMargin: (cell.row === 2 || cell.row === 5) ? 3 : 0
+    Layout.rightMargin: (cell.col === 2 || cell.col === 5) ? 3 : 0
 
     // 타겟 셀일 때 연한 파란색 하이라이트
-    color: inputField.activeFocus ? "#d6e4ff" : (isError ? "#ffcccc" : (isDarkBlock ? "#ecf0f1" : "#ffffff"))
+    color: {
+        if (cell.isTarget) {
+            if (cell.stepState === SudokuSolver.Selecting) return "#e8f4fd";
+            if (cell.stepState === SudokuSolver.DeadEnd) return "#fadbd8";
+            if (cell.stepState === SudokuSolver.Backtracking) return "#fdebd0";
+            if (cell.stepState === SudokuSolver.Scanning) return "#f3e8ff";
+            if (cell.stepState === SudokuSolver.Exhausted) return "#f2f4f4";
+            return "#d6e4ff"
+        }
+        if (inputField.activeFocus) return "#d6e4ff"
+        if (cell.isError) return "#ffcccc";
+        if (cell.backend.visualize && cell.backend.showMrvHeatmap &&
+            cell.backend.algorithm === SudokuSolver.MRV && cell.value === 0) {
+                const n = cell.candidates ? cell.candidates.length : 0;
+                if (n === 1) return "#b8ebd0"; // 최우선 (후보 1개)
+                if (n === 2) return "#d5f5e3"; // 후보 2개
+                if (n === 3) return "#eafaf1"; // 후보 3개
+                if (n === 4) return "#f4fcf7"; // 후보 4개
+            }
+        return cell.isDarkBlock ? "#ecf0f1" : "#ffffff";
+    }
 
-    border.color: isTarget ? "#8e44ad" : "#bdc3c7"
-    border.width: isTarget ? 2 : 1
+    Behavior on color {
+        ColorAnimation { duration : 90 }
+    }
+
+    border.color: {
+        if (cell.isTarget) {
+            if (cell.stepState === SudokuSolver.DeadEnd) return "#e74c3c";
+            if (cell.stepState === SudokuSolver.Backtracking) return "#e67e22";
+            if (cell.stepState === SudokuSolver.Scanning) return "#8e44ad";
+            if (cell.stepState === SudokuSolver.Exhausted) return "#7f8c8d";
+            return "#2980b9";                           // Selecting / Trying
+        }
+        return "#bdc3c7";
+    }
+    border.width: cell.isTarget ? 2.5 : 1
 
     // 1. 3x3 연필 자국 소형 노트 오버레이
     GridLayout {
         anchors.fill: parent
-        anchors.margins: 2
+        anchors.margins: 3
         columns: 3
         rows: 3
-        visible: cell.value === 0 && cell.backend.visualize
+        rowSpacing: 0
+        columnSpacing: 0
+        visible: cell.backend.visualize && cell.backend.showCandidates && cell.hasCandidates && (cell.value === 0 || cell.isTarget)
+        opacity: (cell.value !== 0 && cell.isTarget) ? 0.38 : 1.0
 
         Repeater {
-            model: 9 // 1~9 위치
+            objectName: "candidateRepeater"
+            model: [1, 2, 3, 4, 5, 6, 7, 8, 9]
             Text {
-                required property int index
-                readonly property int num: index + 1
-                readonly property bool isPossible: cell.candidates ? cell.candidates.includes(num) : false
+                required property int modelData
+                readonly property int num: modelData
+                readonly property bool isPossible: cell.candidates ? (cell.candidates.indexOf(num) !== -1) : false
 
-                text: isPossible ? num.toString() : ""
-                font.pixelSize: 9
+                text: num.toString()
+                opacity: isPossible ? 1.0 : 0.0
+                font.pixelSize: cell.isTarget ? 10 : 9
                 font.bold: cell.isTarget
-                color: cell.isTarget ? "#8e44ad" : "#94a3b8" // 타겟이면 진한 보라색
+                color: {
+                    if (!cell.isTarget) return "#7f8c8d";
+                    if (cell.tryingValue === num) {
+                        return (cell.stepState === SudokuSolver.Backtracking) ? "#c0392b" : "#d35400";
+                    }
+                    return "#1f618d";
+                }
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 1
             }
         }
+    }
+
+    // [DeadEnd 시각화] 후보가 0개여서 막다른 길에 도달했을 때 경고 표시
+    Text {
+        anchors.centerIn: parent
+        visible: cell.isTarget && cell.stepState === SudokuSolver.DeadEnd && cell.value === 0
+        text: "✕"
+        font.pixelSize: 22
+        font.bold: true
+        color: "#e74c3c"
     }
 
     // 2. 숫자 입력 TextField & 키보드 탐색 제어
@@ -77,11 +140,18 @@ Rectangle {
         anchors.fill: parent
         text: cell.value === 0 ? "" : cell.value.toString()
         font.pixelSize: 24
+        font.bold: cell.isGiven || cell.isTarget
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         background: null
         selectByMouse: false
-        color: cell.isError ? "red" : "black" // 에러 시 글자색 빨강
+        color: {
+            if (cell.isError) return "red";
+            if (cell.isTarget && cell.stepState === SudokuSolver.Backtracking) return "#c0392b";  // 백트래킹 실패 숫자
+            if (cell.isTarget && cell.stepState === SudokuSolver.Trying) return "#1d6fa5";        // 현재 대입 시도 숫자
+            if (!cell.isGiven) return "#2471a3";                            // solver가 채운 숫자
+            return "#2c3e50";                                               // 초기/사용자 숫자
+        }
 
         // 커서를 그리는 델리게이트를 빈 아이템으로 오버라이드하여 제거
         cursorDelegate: Item {}
@@ -154,26 +224,5 @@ Rectangle {
                 event.accepted = true; // 기본 커서 이동 동작 차단 및 소모
             }
         }
-    }
-
-    // 3. 3x3 구역 시각후 구분선 추가 데코레이터
-    // 가로 3x3 블록 경계선 (2번째, 5번째 행의 바닥면에 두꺼운 선 추가)
-    Rectangle {
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: (cell.row === 2 || cell.row === 5) ? 3 : 0 // 3px 두께
-        color: "#34495e" // 판 전체와 대비되는 짙은 차콜 색상
-        visible: cell.row < 8 // 최하단 바깥 경계는 윈도우 테두리가 있어 제외
-    }
-
-    // 세로 3x3 블록 경계선 (2번째, 5번째 열의 바닥면에 두꺼운 선 추가)
-    Rectangle {
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        width: (cell.col === 2 || cell.col === 5) ? 3 : 0 // 3px 두께
-        color: "#34495e" // 판 전체와 대비되는 짙은 차콜 색상
-        visible: cell.col < 8 // 최우측 바깥 경계는 윈도우 테두리가 있어 제외
     }
 }

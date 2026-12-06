@@ -7,6 +7,7 @@
 #include <QWaitCondition>
 #include <expected>
 #include <chrono>
+#include <optional>
 #include "sudoku_solver.h"
 
 class SolverWorker : public QObject
@@ -22,6 +23,7 @@ public:
                           int delay,
                           int difficulty = 0,
                           SudokuSolver::SolveAlgorithm algorithm = SudokuSolver::SolveAlgorithm::BackTracking,
+                          bool showMrvScan = false,
                           QObject *parent = nullptr);
 
     JobType jobType() const {
@@ -45,8 +47,10 @@ private:
     int m_delay;
     int m_difficulty;
     SudokuSolver::SolveAlgorithm m_algorithm;
+    bool m_showMrvScan{false};
     std::atomic_bool m_stopRequested{false};
     QElapsedTimer m_updateTimer;
+    std::optional<StepInfo> m_pendingCriticalStep;
 
     // 알고리즘 외 UI 대기 및 지연에 소요된 총 오버헤드 시간
     std::chrono::nanoseconds m_accumulatedOverheadTime{0};

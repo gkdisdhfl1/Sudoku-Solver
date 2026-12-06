@@ -24,6 +24,7 @@ qt_add_qml_module(SudokuCore
         qml/SudokuGrid.qml
         qml/StepInfoBar.qml
         qml/VisualizationSettings.qml
+        qml/VisualizationOptionsDialog.qml
         qml/ControlBar.qml
         SOURCES sudoku_backend.h sudoku_backend.cpp
         SOURCES sudoku_solver.h sudoku_solver.cpp
