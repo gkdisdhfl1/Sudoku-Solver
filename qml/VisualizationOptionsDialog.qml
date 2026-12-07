@@ -2,8 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import  QtQuick.Layouts
-import SudokuSolver
+import QtQuick.Layouts
 
 Dialog {
     id: root
@@ -26,7 +25,6 @@ Dialog {
         radius: 16
         border.color: "#e2e8f0"
         border.width: 1
-        layer.enabled: true
     }
 
     ColumnLayout {
@@ -119,7 +117,7 @@ Dialog {
                         color: "#1e293b"
                     }
                     Text {
-                        text: "남은 후보가 적을 수록 진한 민트색으로 표시합니다"
+                        text: "남은 후보가 적을수록 진한 민트색으로 표시합니다"
                         font.pixelSize: 11
                         color: "#64748b"
                     }
@@ -187,13 +185,14 @@ Dialog {
                     color: "#1e293b"
                 }
                 Text {
-                    text: "최소 후보 셀이 갱신될 때마사 보라색으로 강조합니다"
+                    text: "최소 후보 셀이 갱신될 때마다 보라색으로 강조합니다 (풀이 시작 시 적용)"
                     font.pixelSize: 11
                     color: "#64748b"
                 }
             }
             Switch {
                 checked: root.backend.showMrvScan
+                enabled: !root.backend.isBusy
                 onToggled: root.backend.showMrvScan = checked
             }
         }
@@ -205,27 +204,14 @@ Dialog {
         }
 
         // 4. 닫기 버튼
-        Rectangle {
+        Button {
+            id: closeButton
+            highlighted: true
+            text: "Close"
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 120
             Layout.preferredHeight: 36
-            color: closeMouse.pressed ? "#2c3e50" : "#34495e"
-            radius: 8
-
-            Text {
-                anchors.centerIn: parent
-                text: "Close"
-                color: "white"
-                font.bold: true
-                font.pixelSize: 14
-            }
-
-            MouseArea {
-                id: closeMouse
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.close()
-            }
+            onClicked: root.close();
         }
     }
 }

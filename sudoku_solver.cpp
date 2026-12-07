@@ -329,9 +329,10 @@ SolveResult SudokuSolver::solveMRV(QVector<QVector<int>> &board, StepCallback ca
 
         board[bestR][bestC] = 0; // backtrack
     }
-        if (callback && !callback({board, bestR, bestC, {}, StepState::Exhausted, 0})) {
-            return SolveResult::Aborted;
-        }
+
+    if (callback && !callback({board, bestR, bestC, {}, StepState::Exhausted, 0})) {
+        return SolveResult::Aborted;
+    }
 
     return SolveResult::Failed;
 }

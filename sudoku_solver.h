@@ -6,7 +6,7 @@
 #include <random>
 #include <atomic>
 #include <QObject>
-#include <qtqml/qqmlregistration.h>
+#include <QtQml/qqmlregistration.h>
 
 // 성공 실패, 사용자에 의한 중단을 구분하기 위한 리턴 타입 정의
 enum class SolveResult {

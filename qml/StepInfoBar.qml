@@ -93,7 +93,14 @@ Rectangle {
             }
             text: {
                 if (!root.isActive) {
-                    return root.backend.statusMessage !== "" ? root.backend.statusMessage : "Visualize 대기 중 (풀이 시작 시 탐색 과정이 표시됩니다)";
+                    if (root.backend.statusMessage !== "")
+                        return root.backend.statusMessage;
+                    if (!root.backend.visualize) {
+                        return root.backend.isBusy
+                            ? "고속 풀이 진행 중 (Visualize 꺼짐)"
+                            : "Visualize 꺼짐 (Visualize를 켜면 탐색 과정이 표시됩니다)";
+                    }
+                    return "Visualize 대기 중 (풀이 시작 시 탐색 과정이 표시됩니다)"
                 }
 
                 const r = root.backend.targetRow + 1;

@@ -65,7 +65,7 @@ public:
     int stepState() const { return static_cast<int>(m_stepState); }
     int targetRow() const { return m_targetIndex >= 0 ? (m_targetIndex / 9) : -1; }
     int targetCol() const { return m_targetIndex >= 0 ? (m_targetIndex % 9) : -1; }
-    int tryingValue() const { return m_tryingValue; };
+    int tryingValue() const { return m_tryingValue; }
     QVariantList targetCandidates() const;
 
     void setVisualize(bool v);
