@@ -208,6 +208,15 @@ void TestSudokuBackend::testVisualizationRolesAndTargetCandidates()
     QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::StepStateRole).toInt(), static_cast<int>(StepState::Trying));
     QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::TryingValueRole).toInt(), 3);
     QCOMPARE(backend.data(backend.index(2, 0), SudokuBackend::StepStateRole).toInt(), static_cast<int>(StepState::None));
+
+    // Backtracking / Randomly처럼 candidates가 비어 전달된 Trying 스텝에서도 타겟 후보가 복원되어야 함
+    StepInfo btAlgoInfo{stepBoard, 0, 1, {}, StepState::Trying, 3};
+    QMetaObject::invokeMethod(&backend, "handleStepUpdate", Qt::DirectConnection, Q_ARG(StepInfo, btAlgoInfo));
+
+    QVariantList inferredCands = backend.targetCandidates();
+    QVERIFY(inferredCands.contains(3)); // 현재 시도 중인 숫자 3 포함
+    QVERIFY(!inferredCands.contains(5)); // 같은 행 (0, 0)의 숫자 5 제외
+    QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::CandidatesRole).toList(), inferredCands);
 }
 
 void TestSudokuBackend::testSolveWithoutVisualizationUpdatesBoard()

@@ -26,10 +26,10 @@ qt_add_qml_module(SudokuCore
         qml/VisualizationSettings.qml
         qml/VisualizationOptionsDialog.qml
         qml/ControlBar.qml
-        SOURCES sudoku_backend.h sudoku_backend.cpp
-        SOURCES sudoku_solver.h sudoku_solver.cpp
-        SOURCES solver_worker.h solver_worker.cpp
-        SOURCES sudoku_constants.h
+    SOURCES sudoku_backend.h sudoku_backend.cpp
+    SOURCES sudoku_solver.h sudoku_solver.cpp
+    SOURCES solver_worker.h solver_worker.cpp
+    SOURCES sudoku_constants.h
 )
 
 target_include_directories(SudokuCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -45,7 +45,7 @@ qt_add_executable(appSudokuSolver main.cpp)
 # If you are developing for iOS or macOS you should consider setting an
 # explicit, fixed bundle identifier manually though.
 set_target_properties(appSudokuSolver PROPERTIES
-#    MACOSX_BUNDLE_GUI_IDENTIFIER com.example.appSudokuSolver
+    #    MACOSX_BUNDLE_GUI_IDENTIFIER com.example.appSudokuSolver
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     MACOSX_BUNDLE TRUE
