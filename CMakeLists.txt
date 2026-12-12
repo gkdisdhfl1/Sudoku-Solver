@@ -6,11 +6,13 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick)
+find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2)
 
 qt_standard_project_setup()
 qt_policy(SET QTP0001 NEW)
 qt_policy(SET QTP0004 NEW)
+
+set(QT_QML_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
 # QML 모듈 + 백엔드 로직 정적 라이브러리로 분리 (앱/테스트 공유)
 qt_add_library(SudokuCore STATIC)
@@ -33,11 +35,7 @@ qt_add_qml_module(SudokuCore
 )
 
 target_include_directories(SudokuCore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(SudokuCore PUBLIC Qt6::Quick)
-
-set_target_properties(SudokuCore PROPERTIES
-    QT_QML_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/SudokuSolver"
-)
+target_link_libraries(SudokuCore PUBLIC Qt6::Quick Qt6::QuickControls2)
 
 qt_add_executable(appSudokuSolver main.cpp)
 

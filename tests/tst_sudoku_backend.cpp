@@ -95,9 +95,26 @@ void TestSudokuBackend::testClearBoard()
     backend.setCell(1, 5); // 에러 상태 만듦
     QCOMPARE(backend.hasErrors(), true);
 
+    // 시각화 타겟 상태 주입 후 clear()가 이를 함께 초기화하는지 검증
+    QVector<QVector<int>> stepBoard(9, QVector<int>(9, 0));
+    stepBoard[0][0] = 5;
+    StepInfo btInfo{stepBoard, 0, 1, {4, 7}, StepState::Backtracking, 4, QStringLiteral("Backtracking")};
+    QMetaObject::invokeMethod(&backend, "handleStepUpdate", Qt::DirectConnection, Q_ARG(StepInfo, btInfo));
+    QCOMPARE(backend.stepState(), static_cast<int>(StepState::Backtracking));
+
+    QSignalSpy stepSpy(&backend, &SudokuBackend::stepInfoChanged);
+
     backend.clear();
 
     QCOMPARE(backend.hasErrors(), false);
+    QCOMPARE(backend.stepState(), static_cast<int>(StepState::None));
+    QCOMPARE(backend.targetRow(), -1);
+    QCOMPARE(backend.targetCol(), -1);
+    QCOMPARE(backend.tryingValue(), 0);
+    QVERIFY(backend.targetCandidates().isEmpty());
+    QVERIFY(backend.statusMessage().isEmpty());
+    QCOMPARE(stepSpy.count(), 1);
+    
     for (int i{0}; i < 81; ++i) {
         QCOMPARE(backend.data(backend.index(i, 0), SudokuBackend::ValueRole).toInt(), 0);
     }
@@ -201,9 +218,9 @@ void TestSudokuBackend::testVisualizationRolesAndTargetCandidates()
     QCOMPARE(backend.tryingValue(), 3);
 
     // 타겟 셀은 값이 채워져도 후보 목록을 유지하고, 같은 행 빈 셀 (0, 2)에서는 3이 제외되어야 함
-    QVariantList targetCands {backend.data(backend.index(1, 0), SudokuBackend::CandidatesRole).toList()};
+    QVariantList targetCands = backend.data(backend.index(1, 0), SudokuBackend::CandidatesRole).toList();
     QCOMPARE(targetCands, QVariantList({3, 4}));
-    QVariantList peerCands {backend.data(backend.index(2, 0), SudokuBackend::CandidatesRole).toList()};
+    QVariantList peerCands = backend.data(backend.index(2, 0), SudokuBackend::CandidatesRole).toList();
     QVERIFY(!peerCands.contains(3));
     QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::StepStateRole).toInt(), static_cast<int>(StepState::Trying));
     QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::TryingValueRole).toInt(), 3);

@@ -264,6 +264,7 @@ void SudokuBackend::clear()
     m_errorCells.reset();
     m_isGiven.reset();
     m_targetIndex = -1;
+    m_stepState = StepState::None;
     m_tryingValue = 0;
     m_targetCandidates.clear();
     m_statusMessage.clear();
