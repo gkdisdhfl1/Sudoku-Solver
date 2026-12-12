@@ -49,13 +49,12 @@ Rectangle {
             Layout.preferredWidth: badgeText.implicitWidth + 16
             radius: 4
             color: {
-                if (root.stepState === SudokuSolver.Selecting)      return "#2980b9"; 
-                if (root.stepState === SudokuSolver.Trying)         return "#27ae60"; 
-                if (root.stepState === SudokuSolver.DeadEnd)        return "#c0392b"; 
-                if (root.stepState === SudokuSolver.Backtracking)   return "#d35400"; 
-                if (root.stepState === SudokuSolver.Scanning)       return "#8e44ad"; 
+                if (root.stepState === SudokuSolver.Selecting)      return "#2980b9";
+                if (root.stepState === SudokuSolver.Trying)         return "#27ae60";
+                if (root.stepState === SudokuSolver.DeadEnd)        return "#c0392b";
+                if (root.stepState === SudokuSolver.Backtracking)   return "#d35400";
+                if (root.stepState === SudokuSolver.Scanning)       return "#8e44ad";
                 if (root.stepState === SudokuSolver.Exhausted)      return "#7f8c8d";
-
                 
                 return "#7f8c8d";
             }
@@ -71,7 +70,7 @@ Rectangle {
                     if (root.stepState === SudokuSolver.DeadEnd)        return "모순 감지!";
                     if (root.stepState === SudokuSolver.Backtracking)   return "백트래킹";
                     if (root.stepState === SudokuSolver.Scanning)       return "최소 탐색";
-                    if (root.stepState === SudokuSolver.Exhausted)      return  "후보 소진";
+                    if (root.stepState === SudokuSolver.Exhausted)      return "후보 소진";
                     return "진행 중";
                 }
             }

@@ -438,14 +438,10 @@ void SudokuBackend::handleStepUpdate(const StepInfo& info)
     m_tryingValue = (m_targetIndex >= 0) ? info.tryingValue : 0;
 
     if (m_targetIndex >= 0) {
-        if (!info.candidates.isEmpty() || !m_visualize || info.state == StepState::DeadEnd || info.state == StepState::Exhausted) {
+        if (!info.candidates.isEmpty() || info.state == StepState::DeadEnd || info.state == StepState::Exhausted) {
             m_targetCandidates = info.candidates;
         } else {
-            m_targetCandidates.clear();
-            for (int num{1}; num <= 9; ++num) {
-                if (SudokuSolver::isValid(info.board, info.targetRow, info.targetCol, num, true))
-                    m_targetCandidates.append(num);
-            }
+            m_targetCandidates = SudokuSolver::getCandidates(info.board, info.targetRow, info.targetCol, true);
         }
     } else {
         m_targetCandidates.clear();

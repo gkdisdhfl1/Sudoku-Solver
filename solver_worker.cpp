@@ -83,9 +83,11 @@ void SolverWorker::process()
         }
     } else if(m_jobType == JobType::Generate) {
         bool success = solver.generate(m_board, m_difficulty, nullptr, &m_stopRequested);
-        emit stepUpdated(StepInfo{m_board});
 
         if (success) {
+            // 생성 성공 시에만 완성 보드 반영 (finished보다 먼저 큐잉)
+            emit stepUpdated(StepInfo{m_board});
+            
             // 생성 성공 시 0ms 및 Success 반환
             emit finished(m_jobType, 0);
         } else {
@@ -129,7 +131,10 @@ bool SolverWorker::processStep(const StepInfo& info)
     }
 
     // 2. UI 갱신 (Throttling)
-    const bool isCriticalStep {info.state == StepState::DeadEnd || info.state == StepState::Backtracking};
+    const bool isCriticalStep {info.state == StepState::DeadEnd 
+        || info.state == StepState::Backtracking
+        || info.state == StepState::Exhausted
+    };
     const bool tick{m_delay > THROTTLING_DELAY_THRESHOLD_MS || m_updateTimer.elapsed() >= UI_UPDATE_INTERVAL_MS};
     
     if(tick) {

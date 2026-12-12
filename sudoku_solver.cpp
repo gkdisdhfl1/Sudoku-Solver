@@ -37,14 +37,14 @@ bool SudokuSolver::isValid(const QVector<QVector<int>> &board, int r, int c, int
     return true;
 }
 
-QVector<int> SudokuSolver::getCandidates(const QVector<QVector<int>> &board, int r, int c)
+QVector<int> SudokuSolver::getCandidates(const QVector<QVector<int>> &board, int r, int c, bool ignoreSelf)
 {
     QVector<int> validNums;
-    if (board[r][c] != 0)
+    if (!ignoreSelf && board[r][c] != 0)
         return validNums;
     
     for (int num{1}; num <= 9; ++num) {
-        if (isValid(board, r, c, num))
+        if (isValid(board, r, c, num, ignoreSelf))
             validNums.append(num);
     }
     return validNums;

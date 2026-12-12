@@ -46,7 +46,7 @@ public:
 
     // 유효성 검사
     static bool isValid(const QVector<QVector<int>> &board, int r, int c, int num, bool ignoreSelf = false);
-    static QVector<int> getCandidates(const QVector<QVector<int>> &board, int r, int c);    
+    static QVector<int> getCandidates(const QVector<QVector<int>> &board, int r, int c, bool ignoreSelf = false);    
 
     // 백트래킹 풀이
     // callback이 nullptr이면 일반 실행, 있으면 매 단계 호출
@@ -93,7 +93,7 @@ struct StepInfo {
     QVector<int> candidates{};          // MRV 등 후보 숫자 목록
     StepState state{StepState::None};   // 현재 단계 상태
     int tryingValue{0};                 // 시도 중이거나 백트래킹 중인 숫자
-    QString extraMessage{};             // 알고리즘 상태 설명 텍스트
+    QString extraMessage{};             // 현재 사용하지 않음
 };
 Q_DECLARE_METATYPE(StepInfo)
 
@@ -104,6 +104,6 @@ namespace QmlSudokuSolverNamespace
     Q_NAMESPACE
     QML_FOREIGN_NAMESPACE(SudokuSolver)
     QML_NAMED_ELEMENT(SudokuSolver)
-};
+}
 
 #endif // SUDOKU_SOLVER_H

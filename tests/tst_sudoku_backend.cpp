@@ -249,6 +249,7 @@ void TestSudokuBackend::testSolveWithoutVisualizationUpdatesBoard()
     QCOMPARE(finishedSpy.takeFirst().at(0).toInt(), 0); // 0 == Success
 
     // 비시각화 풀이 후에도 81개 셀 모두 1~9 유효 숫자로 채워져야 함
+    QCOMPARE(backend.data(backend.index(0, 0), SudokuBackend::ValueRole).toInt(), 5);
     for (int i{0}; i < 81; ++i) {
         const int val = backend.data(backend.index(i, 0), SudokuBackend::ValueRole).toInt();
         QVERIFY2(val >= 1 && val <= 9, qPrintable(QStringLiteral("Cell %1 remained empty after solve").arg(i)));

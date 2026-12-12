@@ -218,7 +218,7 @@ Dialog {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredWidth: 120
             Layout.preferredHeight: 36
-            onClicked: root.close();
+            onClicked: root.close()
         }
     }
 }
