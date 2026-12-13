@@ -69,6 +69,7 @@ Window {
         // 3. 시각화 설정
         VisualizationSettings {
             backend: sudokuBackend
+            onOpenOptionsRequested: visualizationOptionsDialog.open()
         }
 
         // 4. 제어 버튼
@@ -86,5 +87,11 @@ Window {
     // 5. 결과 리포트 다이얼로그
     ResultDialog {
         id: resultDialog
+    }
+
+    // 6. 시각화 세부 옵션 다이얼로그
+    VisualizationOptionsDialog {
+        id: visualizationOptionsDialog
+        backend: sudokuBackend
     }
 }

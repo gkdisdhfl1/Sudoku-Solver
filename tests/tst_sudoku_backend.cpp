@@ -15,6 +15,8 @@ private slots:
     void testClearResetsCandidatesImmediately();
     void testClearResetsErrorsAtomically();
     void testSetCellEmitsDataChangedForPeers();
+    void testVisualizationRolesAndTargetCandidates();
+    void testSolveWithoutVisualizationUpdatesBoard();
 };
 
 void TestSudokuBackend::initTestCase()
@@ -93,9 +95,26 @@ void TestSudokuBackend::testClearBoard()
     backend.setCell(1, 5); // 에러 상태 만듦
     QCOMPARE(backend.hasErrors(), true);
 
+    // 시각화 타겟 상태 주입 후 clear()가 이를 함께 초기화하는지 검증
+    QVector<QVector<int>> stepBoard(9, QVector<int>(9, 0));
+    stepBoard[0][0] = 5;
+    StepInfo btInfo{stepBoard, 0, 1, {4, 7}, StepState::Backtracking, 4, QStringLiteral("Backtracking")};
+    QMetaObject::invokeMethod(&backend, "handleStepUpdate", Qt::DirectConnection, Q_ARG(StepInfo, btInfo));
+    QCOMPARE(backend.stepState(), static_cast<int>(StepState::Backtracking));
+
+    QSignalSpy stepSpy(&backend, &SudokuBackend::stepInfoChanged);
+
     backend.clear();
 
     QCOMPARE(backend.hasErrors(), false);
+    QCOMPARE(backend.stepState(), static_cast<int>(StepState::None));
+    QCOMPARE(backend.targetRow(), -1);
+    QCOMPARE(backend.targetCol(), -1);
+    QCOMPARE(backend.tryingValue(), 0);
+    QVERIFY(backend.targetCandidates().isEmpty());
+    QVERIFY(backend.statusMessage().isEmpty());
+    QCOMPARE(stepSpy.count(), 1);
+    
     for (int i{0}; i < 81; ++i) {
         QCOMPARE(backend.data(backend.index(i, 0), SudokuBackend::ValueRole).toInt(), 0);
     }
@@ -174,6 +193,68 @@ void TestSudokuBackend::testSetCellEmitsDataChangedForPeers()
     peerCands = backend.data(backend.index(1, 0), SudokuBackend::CandidatesRole).toList();
     QVERIFY(peerCands.contains(5));
     QCOMPARE(peerCands.size(), 9);
+}
+
+void TestSudokuBackend::testVisualizationRolesAndTargetCandidates()
+{
+    SudokuBackend backend;
+    backend.setVisualize(true);
+    backend.setCell(0, 5); // index 0 = (0, 0) 초기 숫자
+    QCOMPARE(backend.data(backend.index(0, 0), SudokuBackend::IsGivenRole).toBool(), true);
+    QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::IsGivenRole).toBool(), false);
+
+    QSignalSpy stepSpy(&backend, &SudokuBackend::stepInfoChanged);
+    QVector<QVector<int>> stepBoard(9, QVector<int>(9, 0));
+    stepBoard[0][0] = 5;
+    stepBoard[0][1] = 3; // (0, 1)에 3 대입 시도
+
+    StepInfo tryingInfo{stepBoard, 0, 1, {3, 4}, StepState::Trying, 3, QStringLiteral("Trying 3")};
+    QMetaObject::invokeMethod(&backend, "handleStepUpdate", Qt::DirectConnection, Q_ARG(StepInfo, tryingInfo));
+
+    QCOMPARE(stepSpy.count(), 1);
+    QCOMPARE(backend.stepState(), static_cast<int>(StepState::Trying));
+    QCOMPARE(backend.targetRow(), 0);
+    QCOMPARE(backend.targetCol(), 1);
+    QCOMPARE(backend.tryingValue(), 3);
+
+    // 타겟 셀은 값이 채워져도 후보 목록을 유지하고, 같은 행 빈 셀 (0, 2)에서는 3이 제외되어야 함
+    QVariantList targetCands = backend.data(backend.index(1, 0), SudokuBackend::CandidatesRole).toList();
+    QCOMPARE(targetCands, QVariantList({3, 4}));
+    QVariantList peerCands = backend.data(backend.index(2, 0), SudokuBackend::CandidatesRole).toList();
+    QVERIFY(!peerCands.contains(3));
+    QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::StepStateRole).toInt(), static_cast<int>(StepState::Trying));
+    QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::TryingValueRole).toInt(), 3);
+    QCOMPARE(backend.data(backend.index(2, 0), SudokuBackend::StepStateRole).toInt(), static_cast<int>(StepState::None));
+
+    // Backtracking / Randomly처럼 candidates가 비어 전달된 Trying 스텝에서도 타겟 후보가 복원되어야 함
+    StepInfo btAlgoInfo{stepBoard, 0, 1, {}, StepState::Trying, 3};
+    QMetaObject::invokeMethod(&backend, "handleStepUpdate", Qt::DirectConnection, Q_ARG(StepInfo, btAlgoInfo));
+
+    QVariantList inferredCands = backend.targetCandidates();
+    QVERIFY(inferredCands.contains(3)); // 현재 시도 중인 숫자 3 포함
+    QVERIFY(!inferredCands.contains(5)); // 같은 행 (0, 0)의 숫자 5 제외
+    QCOMPARE(backend.data(backend.index(1, 0), SudokuBackend::CandidatesRole).toList(), inferredCands);
+}
+
+void TestSudokuBackend::testSolveWithoutVisualizationUpdatesBoard()
+{
+    SudokuBackend backend;
+    backend.setVisualize(false);
+    backend.setCell(0, 5); // 간단한 초기 단서
+
+    QSignalSpy finishedSpy(&backend, &SudokuBackend::solveFinished);
+    backend.solve();
+
+    QTRY_COMPARE(finishedSpy.count(), 1);
+    QCOMPARE(finishedSpy.takeFirst().at(0).toInt(), 0); // 0 == Success
+
+    // 비시각화 풀이 후에도 81개 셀 모두 1~9 유효 숫자로 채워져야 함
+    QCOMPARE(backend.data(backend.index(0, 0), SudokuBackend::ValueRole).toInt(), 5);
+    for (int i{0}; i < 81; ++i) {
+        const int val = backend.data(backend.index(i, 0), SudokuBackend::ValueRole).toInt();
+        QVERIFY2(val >= 1 && val <= 9, qPrintable(QStringLiteral("Cell %1 remained empty after solve").arg(i)));
+    }
+    QVERIFY(!backend.hasErrors());
 }
 
 QTEST_GUILESS_MAIN(TestSudokuBackend)

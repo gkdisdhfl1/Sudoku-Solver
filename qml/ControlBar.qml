@@ -77,7 +77,7 @@ RowLayout {
             id: difficultyCombo
             model: ["Easy", "Medium", "Hard"]
             currentIndex: 0
-            width: 90
+            Layout.preferredWidth: 90
         }
 
         Button {

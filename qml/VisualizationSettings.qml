@@ -9,6 +9,7 @@ GroupBox {
     id: root
 
     required property SudokuBackend backend
+    signal openOptionsRequested()
 
     title: "Visualization Settings"
     Layout.fillWidth: true
@@ -45,6 +46,12 @@ GroupBox {
                 text: Math.floor(delaySlider.value) + "ms"
                 Layout.preferredWidth: 40
             }
+        }
+
+        Button {
+            text: "옵션"
+            Layout.preferredWidth: 64
+            onClicked: root.openOptionsRequested()
         }
     }
 }

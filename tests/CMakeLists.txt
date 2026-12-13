@@ -12,7 +12,7 @@ function(qtest_register_tests target source_file suite_name)
             # Windows에서 Ctest 단독 실행 시 Qt DLL 경로를 자동으로 PATH 맨 앞에 추가
             if(WIN32)
                 set_tests_properties("${test_id}" PROPERTIES
-                    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"                
+                    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
                 )
             endif()
             if(ARG_ENVIRONMENT)
