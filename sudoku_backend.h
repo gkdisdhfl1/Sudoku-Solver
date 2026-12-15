@@ -2,10 +2,10 @@
 #define SUDOKU_BACKEND_H
 
 #include "solver_worker.h"
+#include "sudoku_board_state.h"
 #include <QAbstractListModel>
 #include <QtQml/qqmlregistration.h>
 #include <QPointer>
-#include <bitset>
 #include <expected>
 #include "sudoku_solver.h"
 
@@ -50,18 +50,18 @@ public:
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    bool hasErrors() const;
+    bool hasErrors() const { return m_boardState.hasErrors(); }
 
     // 시각화 Getter/Setter
-    bool visualize() const;
+    bool visualize() const { return m_visualize; }
     bool showCandidates() const { return m_showCandidates; }
     bool showMrvHeatmap() const { return m_showMrvHeatmap; }
     bool showMrvScan() const { return m_showMrvScan; }
-    int delay() const;
-    SudokuSolver::SolveAlgorithm algorithm() const;
-    bool isBusy() const;
-    bool isPaused() const;
-    QString statusMessage() const;
+    int delay() const { return m_delay; }
+    SudokuSolver::SolveAlgorithm algorithm() const { return m_algorithm; }
+    bool isBusy() const { return m_isBusy; }
+    bool isPaused() const { return m_isPaused; }
+    QString statusMessage() const { return m_statusMessage; }
     int stepState() const { return static_cast<int>(m_stepState); }
     int targetRow() const { return m_targetIndex >= 0 ? (m_targetIndex / 9) : -1; }
     int targetCol() const { return m_targetIndex >= 0 ? (m_targetIndex % 9) : -1; }
@@ -108,10 +108,7 @@ private slots:
     void handleWorkerFinished(SolverWorker::JobType jobType, std::expected<int, SolveResult> result);
 
 private:
-    QVector<QVector<int>> m_board;                      // 0~80, 0 means empty
-    std::bitset<81> m_errorCells;
-    std::array<std::bitset<9>, 81> m_candidateCache;    // 81개 셀 유효 후보 비트셋 캐시
-    std::bitset<81> m_isGiven;                          // 초기 문제 숫자 마스크
+    SudokuBoardState m_boardState;                      // 9x9 보드, 후보 캐시, 에러·초기 숫자 상태
     int m_targetIndex{-1};                              // 현재 알고리즘이 주시 중인 1차원 셀 인덱스
     StepState m_stepState {StepState::None};
     int m_tryingValue{0};
@@ -132,12 +129,9 @@ private:
     QPointer<QThread> m_workerThread{nullptr};
     QPointer<SolverWorker> m_worker{nullptr};
 
-    void checkErrors();                                                                     // 에러 검사 수행 및 리스트 업데이트
-    void startWorker(SolverWorker::JobType jobType, int difficulty = 0);                    // 공통 워커 시작 함수
-    void recalculateAllCandidates();                                                        // 전체 후보 캐시 재계산 헬퍼
-    void updateCandidateCacheAt(int r, int c);                                              // 특정 셀의 후보 비트셋 캐시 갱신 헬퍼
-    void updatePeerCandidatesAt(int r, int c, std::bitset<81>* updatedMask = nullptr);      // 특정 셀과 연관된 20여 개 셀 캐시 증분 갱신
-    void syncGivenCellsFromBoard();                                                         // 현재 보드의 0이 아닌 셀을 초기 문제 숫자로 마킹
+    void checkErrors();                                                     // 에러 검사 수행 및 ErrorRole/hasErrorsChanged 방출
+    void startWorker(SolverWorker::JobType jobType, int difficulty = 0);    // 공통 워커 시작 함수
+    bool resetStepState();                                                  // 시각화 타겟 상태 초기화 (변경 여부 반환)
 };
 
 #endif // SUDOKU_BACKEND_H

@@ -29,6 +29,7 @@ qt_add_qml_module(SudokuCore
         qml/VisualizationOptionsDialog.qml
         qml/ControlBar.qml
     SOURCES sudoku_backend.h sudoku_backend.cpp
+    SOURCES sudoku_board_state.h sudoku_board_state.cpp
     SOURCES sudoku_solver.h sudoku_solver.cpp
     SOURCES solver_worker.h solver_worker.cpp
     SOURCES sudoku_constants.h

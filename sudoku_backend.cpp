@@ -21,12 +21,6 @@ namespace {
 SudokuBackend::SudokuBackend(QObject *parent)
     : QAbstractListModel{parent}
 {
-    m_board.resize(9);
-    for(int i{0}; i < 9; ++i) {
-        m_board[i].resize(9);
-        m_board[i].fill(0);
-    }
-
     // ====================================================
     // 스레드 간 안전한 시그널 전송을 위한 Qt 메타타입 등록
     // ====================================================
@@ -34,10 +28,6 @@ SudokuBackend::SudokuBackend(QObject *parent)
     qRegisterMetaType<SolverWorker::JobType>("SolverWorker::JobType");
     qRegisterMetaType<StepInfo>("StepInfo");
     qRegisterMetaType<StepState>("StepState");
-
-    // 초기 보드에 대한 후보 캐시 계산
-    recalculateAllCandidates();
-
 }
 
 SudokuBackend::~SudokuBackend()
@@ -66,13 +56,10 @@ QVariant SudokuBackend::data(const QModelIndex &index, int role) const
     if (idx < 0 || idx >= 81)
         return QVariant();
 
-    int r = idx / 9;
-    int c = idx % 9;
-
     if (role == Qt::DisplayRole || role == ValueRole) {
-        return m_board[r][c];
+        return m_boardState.value(idx);
     } else if (role == ErrorRole) {
-        return m_errorCells.test(idx);
+        return m_boardState.isError(idx);
     } else if (role == IsTargetRole) {
         return (idx == m_targetIndex);
     } else if (role == CandidatesRole) {
@@ -83,8 +70,8 @@ QVariant SudokuBackend::data(const QModelIndex &index, int role) const
 
         // 해당 빈 셀에 들어갈 수 있는 1~9 유효 후보 숫자를 즉시 계산
         QVariantList candidateList;
-        if (m_board[r][c] == 0) {
-            const auto& bits = m_candidateCache[idx];
+        if (m_boardState.value(idx) == 0) {
+            const auto& bits = m_boardState.candidatesMask(idx);
             for (int num = 1; num <= 9; ++num) {
                 if (bits.test(num - 1)) {
                     candidateList.append(num);
@@ -93,7 +80,7 @@ QVariant SudokuBackend::data(const QModelIndex &index, int role) const
         }
         return candidateList;
     } else if (role == IsGivenRole) {
-        return m_isGiven.test(idx);
+        return m_boardState.isGiven(idx);
     } else if (role == StepStateRole) {
         return (idx == m_targetIndex) ? static_cast<int>(m_stepState) : static_cast<int>(StepState::None);
     } else if (role == TryingValueRole) {
@@ -114,17 +101,6 @@ QHash<int, QByteArray> SudokuBackend::roleNames() const
     roles[StepStateRole] = "stepState";
     roles[TryingValueRole] = "tryingValue";
     return roles;
-}
-
-bool SudokuBackend::hasErrors() const
-{
-    // 에러가 1개라도 존재하는지 여부 반환
-    return m_errorCells.any();
-}
-
-bool SudokuBackend::visualize() const
-{
-    return m_visualize;
 }
 
 void SudokuBackend::setVisualize(bool v)
@@ -159,23 +135,12 @@ void SudokuBackend::setShowMrvScan(bool v)
     }
 }
 
-int SudokuBackend::delay() const
-{
-    return m_delay;
-}
-
 void SudokuBackend::setDelay(int d)
 {
-    if(m_delay != d)
-    {
+    if(m_delay != d) {
         m_delay = d;
         emit delayChanged();
     }
-}
-
-SudokuSolver::SolveAlgorithm SudokuBackend::algorithm() const
-{
-    return m_algorithm;
 }
 
 void SudokuBackend::setAlgorithm(SudokuSolver::SolveAlgorithm algo)
@@ -184,21 +149,6 @@ void SudokuBackend::setAlgorithm(SudokuSolver::SolveAlgorithm algo)
         m_algorithm = algo;
         emit algorithmChanged();
     }
-}
-
-bool SudokuBackend::isBusy() const
-{
-    return m_isBusy;
-}
-
-bool SudokuBackend::isPaused() const
-{
-    return m_isPaused;
-}
-
-QString SudokuBackend::statusMessage() const
-{
-    return m_statusMessage;
 }
 
 QVariantList SudokuBackend::targetCandidates() const
@@ -210,63 +160,36 @@ void SudokuBackend::setCell(int cellIndex, int value)
 {
     if(m_isBusy) return; // 작업 중엔 수정 불가
 
-    if(cellIndex < 0 || cellIndex >= 81) return;
-    int r = cellIndex / 9;
-    int c = cellIndex % 9;
+    const auto result = m_boardState.setCell(cellIndex, value);
+    if (!result.valueChanged) return;
 
-    if(value < 0 || value > 9) return;
+    // 1. 자기 자신: 값, 후보, 초기 숫자 역할 갱신
+    QModelIndex selfIdx = index(cellIndex, 0);
+    emit dataChanged(selfIdx, selfIdx, {ValueRole, CandidatesRole, IsGivenRole});
 
-    if(m_board[r][c] != value) {
-        m_board[r][c] = value;
-        m_isGiven.set(cellIndex, value != 0);
-
-        // 1. 모델 영향을 받는 피어 셀(최대 21개)을 bitset 마스크로 추적
-        std::bitset<81> affectedMask;
-        updatePeerCandidatesAt(r, c, &affectedMask);
-
-        // 2. 자기 자신: 값과 후보 둘 다 갱신
-        QModelIndex selfIdx = index(cellIndex, 0);
-        emit dataChanged(selfIdx, selfIdx, {ValueRole, CandidatesRole, IsGivenRole});
-
-        // 3. 20개 피어 셀 중 빈 칸(m_board == 0)인 셀에 대해서만 CandidatesRole만 정밀 타겟팅 방출
-        for (int idx{0}; idx < 81; ++idx) {
-            if (idx != cellIndex && affectedMask.test(idx)) {
-                if (m_board[idx / 9][idx % 9] == 0) {
-                    QModelIndex peerIdx = index(idx, 0);
-                    emit dataChanged(peerIdx, peerIdx, {CandidatesRole});
-                }
+    // 2. 20개 피어 셀 중 빈 칸인 셀에 대해서만 CandidatesRole 정밀 타겟팅 방출
+    for (int idx{0}; idx < 81; ++idx) {
+        if (idx != cellIndex && result.affectedPeers.test(static_cast<size_t>(idx))) {
+            if (m_boardState.value(idx) == 0) {
+                QModelIndex peerIdx = index(idx, 0);
+                emit dataChanged(peerIdx, peerIdx, {CandidatesRole});
             }
         }
-
-        // 값이 바뀔 때마다 에러 상태 갱신
-        checkErrors();
     }
+
+    // 3. 값이 바뀔 때마다 에러 상태 갱신
+    checkErrors();
 }
 
 void SudokuBackend::clear()
 {
     if(m_isBusy) return; // 작업 중엔 수정 불가
 
-    // 전체 보드가 지워질 때는 데이터 갱신이 아닌 모델 리셋을 수행하여 뷰를 동기화
+    // 전체 보드가 지워질 때는 모델 리셋으로 뷰를 원자적으로 동기화
     beginResetModel();
-    for(int i{0}; i < 9; ++i) {
-        m_board[i].fill(0);
-    }
-    
-    // 뷰가 데이터를 읽기(Fetch) 전에 후보 캐시를 먼저 완벽히 초기화
-    recalculateAllCandidates();
-
-    // 뷰가 읽기 전에 에러 상태도 미리 초기화
-    const bool wasErrors = m_errorCells.any();
-    const bool hadStepState = (m_targetIndex != -1 || m_stepState != StepState::None || m_tryingValue != 0 || !m_targetCandidates.isEmpty());
-    const bool hadStatusMessage = !m_statusMessage.isEmpty();
-
-    m_errorCells.reset();
-    m_isGiven.reset();
-    m_targetIndex = -1;
-    m_stepState = StepState::None;
-    m_tryingValue = 0;
-    m_targetCandidates.clear();
+    const bool wasErrors{m_boardState.clear()};
+    const bool hadStepState{resetStepState()};
+    const bool hadStatusMessage{!m_statusMessage.isEmpty()};
     m_statusMessage.clear();
     endResetModel();
 
@@ -284,20 +207,7 @@ void SudokuBackend::clear()
 
 bool SudokuBackend::isValidBoard() const
 {
-    // 모든 채워진 칸에 대해 규칙 위반 여부 검사
-    for(int r = 0; r < 9; ++r) {
-        for(int c = 0; c < 9; ++c) {
-            int num = m_board[r][c];
-            if(num != 0) {
-                // 해당 숫자가 유효한지 검사
-                if(!SudokuSolver::isValid(m_board, r, c, num, true)) {
-                    // 유효하지 않으면 false 리턴
-                    return false;
-                }
-            }
-        }
-    }
-    return true;
+    return m_boardState.isValidBoard();
 }
 
 // --- 메인 기능 ---
@@ -322,7 +232,7 @@ void SudokuBackend::startWorker(SolverWorker::JobType jobType, int difficulty)
     bool showMrvScan = (jobType == SolverWorker::JobType::Solve && visualize) ? m_showMrvScan : false;
 
     // Worker 생성 (Solve 모드)
-    m_worker = new SolverWorker(m_board, jobType, visualize, delay, difficulty, m_algorithm, showMrvScan);
+    m_worker = new SolverWorker(m_boardState.board(), jobType, visualize, delay, difficulty, m_algorithm, showMrvScan);
     m_worker->moveToThread(m_workerThread);
 
     // 시그널 연결
@@ -348,7 +258,7 @@ void SudokuBackend::solve()
     }
 
     // 풀이 시작 시점의 보드 숫자를 초기 문제(Given)로 확정
-    syncGivenCellsFromBoard();
+    m_boardState.syncGivenCellsFromBoard();
     emit dataChanged(index(0, 0), index(80, 0), {IsGivenRole});
     startWorker(SolverWorker::JobType::Solve);
 }
@@ -389,10 +299,7 @@ void SudokuBackend::handleWorkerFinished(SolverWorker::JobType jobType, std::exp
 {
     m_isBusy = false;
     m_isPaused = false;
-    m_targetIndex = -1;
-    m_stepState = StepState::None;
-    m_tryingValue = 0;
-    m_targetCandidates.clear();
+    resetStepState();
     m_statusMessage.clear();
     emit isBusyChanged();
     emit isPausedChanged();
@@ -400,9 +307,9 @@ void SudokuBackend::handleWorkerFinished(SolverWorker::JobType jobType, std::exp
     emit stepInfoChanged();
 
     // 최종 상태 캐시 동기화 및 뷰 전체 갱신
-    recalculateAllCandidates();
+    m_boardState.recalculateAllCandidates();
     if (jobType == SolverWorker::JobType::Generate && result.has_value()) {
-        syncGivenCellsFromBoard();
+        m_boardState.syncGivenCellsFromBoard();
     }
 
     // 전체 역할 갱신 (IsTargetRole, StepStateRole 등 포함)
@@ -420,11 +327,7 @@ void SudokuBackend::handleWorkerFinished(SolverWorker::JobType jobType, std::exp
             emit solveFinished(static_cast<int>(result.error()), 0); // 실패 코드(1 or 2) 및 0ms 전달
         }
     } else if (jobType == SolverWorker::JobType::Generate) {
-        if (result.has_value()) {
-            emit generateFinished(true); 
-        } else {
-            emit generateFinished(false);
-        }
+        emit generateFinished(result.has_value());
     }
 }
 
@@ -469,31 +372,7 @@ void SudokuBackend::handleStepUpdate(const StepInfo& info)
     emit stepInfoChanged();
 
     // 3. 보드 데이터 비교 및 20여 개 주변 셀 캐시 갱신
-    std::vector<int> changedIndices;
-    for(int r{0}; r < 9; ++r) {
-        if (m_board[r] == info.board[r])
-            continue;
-        for (int c{0}; c < 9; ++c) {
-            if (m_board[r][c] != info.board[r][c]) {
-                m_board[r][c] = info.board[r][c];
-                changedIndices.push_back(r * 9 + c);
-            }
-        }
-    }
-
-    // [캐시 갱신 및 불변성 설계 의도]
-    // 1. 시각화 모드(m_visualize == true):
-    //   - 매 스텝마다 변경된 셀 주변 20여 개 셀의 후보 캐시를 증분 갱신하여 3x3 노트를 실시간 반영함.
-    // 2. 비시각화 모드(m_visualize == false):
-    //   - 풀이 속도를 위해 중간 스텝의 캐시 계산을 의도적으로 생략함.
-    //   - 최종 보드의 후보 캐시 동기화는 작업 완료 시 handleWorkerFinished()의
-    //     recalculateAllCandidate()에서 100% 보장되므로 데이터 일관성이 안전하게 유지됨.
-    if (!changedIndices.empty() && m_visualize) {
-        std::bitset<81> updatedMask;
-        for (int idx : changedIndices) {
-           updatePeerCandidatesAt(idx / 9, idx % 9, &updatedMask);
-        }
-    }
+    m_boardState.applyBoardSnapshot(info.board, m_visualize);
 
     // 4. 보드 숫자, 연필 자국, 타겟 하이라이트를 동시 갱신
     emit dataChanged(index(0, 0), index(80, 0), 
@@ -503,103 +382,35 @@ void SudokuBackend::handleStepUpdate(const StepInfo& info)
 //  --- private ---
 void SudokuBackend::checkErrors()
 {
-    std::bitset<81> newErrors;
-    for(int r = 0; r < 9; ++r) {
-        for(int c = 0; c < 9; ++c) {
-            int num = m_board[r][c];
-            if(num != 0) {
-                if(!SudokuSolver::isValid(m_board, r, c, num, true)) {
-                    newErrors.set(r * 9 + c);
-                }
-            }
-        }
+    const auto result = m_boardState.recalculateErrors();
+    
+    if (result.hasErrorsToggled) {
+        emit hasErrorsChanged();
     }
 
-    if(m_errorCells != newErrors) {
-        // 1. XOR 연산 한 번으로 변경된 인덱스 비트 필드  획득 (힙 메모리 할당 0)
-        std::bitset<81> changed = m_errorCells ^ newErrors;
-        bool wasErrors = m_errorCells.any();
-
-        m_errorCells = newErrors;
-
-        // 2. 전체 에러 보유 상태가 변경되었을 때만 프로퍼티 신호 방출
-        if(wasErrors != m_errorCells.any()) {
-            emit hasErrorsChanged();
-        }
-
-        // 3. 상태가 바뀐(1이 켜진) 인덱스에 대해서만 ErrorRole 업데이트 통보
-        for(size_t idx = 0; idx < 81; ++idx) {
-            if(changed.test(idx)) {
-                QModelIndex modelIdx = index(idx, 0);
+    if (result.changedCells.any()) {
+        for (size_t idx{0}; idx < 81; ++idx) {
+            if (result.changedCells.test(idx)) {
+                QModelIndex modelIdx = index(static_cast<int>(idx), 0);
                 emit dataChanged(modelIdx, modelIdx, {ErrorRole});
             }
         }
     }
 }
 
-void SudokuBackend::recalculateAllCandidates()
+bool SudokuBackend::resetStepState()
 {
-    for(int r{0}; r < 9; ++r) {
-        for(int c{0}; c < 9; ++c) {
-            updateCandidateCacheAt(r, c);
-        }
-    }
-}
-
-void SudokuBackend::updateCandidateCacheAt(int r, int c)
-{
-    int idx{r * 9 + c};
-    m_candidateCache[idx].reset();
-
-    if (m_board[r][c] == 0) {
-        for (int num{1}; num <= 9; ++num) {
-            if (SudokuSolver::isValid(m_board, r, c, num)) {
-                m_candidateCache[idx].set(num - 1); // 1~9 숫자를 0~8 비트에 저장
-            }
-        }
-    }
-}
-
-void SudokuBackend::updatePeerCandidatesAt(int r, int c, std::bitset<81>* updatedMask)
-{
-    int boxStartR{r - r % 3};
-    int boxStartC{c - c % 3};
-
-    // 외부에서 마스크가 주어지지 않은 경우 내부 로컬 마스크를 바인딩하여 중복 방문 차단
-    std::bitset<81> localMask;
-    std::bitset<81>& mask = updatedMask ? *updatedMask : localMask;
-
-    // 이미 방문한 셀은 건너뛰고 최초 1회만 계산
-    auto updateOnce = [this, &mask](int row, int col) {
-        int idx{row * 9 + col};
-        if (!mask.test(idx)) {
-            mask.set(idx);
-            updateCandidateCacheAt(row, col);
-        }
+    const bool hadStepState{
+        m_targetIndex != -1
+        || m_stepState != StepState::None
+        || m_tryingValue != 0
+        || !m_targetCandidates.isEmpty()   
     };
 
-    // 1. 해당 셀 자체 캐시 갱신
-    updateOnce(r, c);
+    m_targetIndex = -1;
+    m_stepState = StepState::None;
+    m_tryingValue = 0;
+    m_targetCandidates.clear();
 
-    // 2. 동일 행 및 동일 열 캐시 갱신
-    for (int i{0}; i < 9; ++i) {
-        updateOnce(r, i);
-        updateOnce(i, c);
-    }
-
-    // 3. 동일 3x3 박스 캐시 갱신
-    for (int br{0}; br < 3; ++br) {
-        for (int bc{0}; bc < 3; ++bc) {
-            updateOnce(boxStartR + br, boxStartC + bc);
-        }
-    }
-}
-
-void SudokuBackend::syncGivenCellsFromBoard()
-{
-    for (int r{0}; r < 9; ++r) {
-        for (int c{0}; c < 9; ++c) {
-            m_isGiven.set(r * 9 + c, m_board[r][c] != 0);
-        }
-    }
+    return hadStepState;
 }
