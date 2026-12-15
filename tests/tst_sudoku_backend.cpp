@@ -9,7 +9,6 @@ class TestSudokuBackend : public QObject
 private slots:
     void initTestCase();
     void testInitialState();
-    void testSetCellAndPeerCandidateCache();
     void testErrorDetectionAndSignals();
     void testClearBoard();
     void testClearResetsCandidatesImmediately();
@@ -44,28 +43,11 @@ void TestSudokuBackend::testInitialState()
     }
 }
 
-void TestSudokuBackend::testSetCellAndPeerCandidateCache()
-{
-    SudokuBackend backend;
-
-    // (0,0) 즉 index 0번에 숫자 5를 입력
-    backend.setCell(0, 5);
-    QCOMPARE(backend.data(backend.index(0, 0), SudokuBackend::ValueRole).toInt(), 5);
-
-    // 같은 행의 (0, 1) 즉 index 1번 셀의 후보에서 5가 제거되었는지 검증
-    QVariantList peerCands = backend.data(backend.index(1, 0), SudokuBackend::CandidatesRole).toList();
-    QVERIFY(!peerCands.contains(5));
-    QCOMPARE(peerCands.size(), 8);
-
-    // 같은 3x3 박스의 (1, 1) 즉 index 10번 셀의 후보에서도 5가 제거되었는지 검증
-    QVariantList boxPeerCands = backend.data(backend.index(10, 0), SudokuBackend::CandidatesRole).toList();
-    QVERIFY(!boxPeerCands.contains(5));
-}
-
 void TestSudokuBackend::testErrorDetectionAndSignals()
 {
     SudokuBackend backend;
     QSignalSpy errorSignalSpy(&backend, &SudokuBackend::hasErrorsChanged);
+
 
     // 1. (0, 0)에 5를 넣음 -> 정상
     backend.setCell(0, 5);
@@ -103,6 +85,8 @@ void TestSudokuBackend::testClearBoard()
     QCOMPARE(backend.stepState(), static_cast<int>(StepState::Backtracking));
 
     QSignalSpy stepSpy(&backend, &SudokuBackend::stepInfoChanged);
+    QSignalSpy errorSpy(&backend, &SudokuBackend::hasErrorsChanged);
+    QSignalSpy msgSpy(&backend, &SudokuBackend::statusMessageChanged);
 
     backend.clear();
 
@@ -114,10 +98,21 @@ void TestSudokuBackend::testClearBoard()
     QVERIFY(backend.targetCandidates().isEmpty());
     QVERIFY(backend.statusMessage().isEmpty());
     QCOMPARE(stepSpy.count(), 1);
+    QCOMPARE(errorSpy.count(), 1);
+    QCOMPARE(msgSpy.count(), 1);
     
     for (int i{0}; i < 81; ++i) {
         QCOMPARE(backend.data(backend.index(i, 0), SudokuBackend::ValueRole).toInt(), 0);
     }
+
+    // 이미 초기화된 보드에서 clear() 재호출 시 상태 변화 시그널은 방출되지 않아야 함
+    stepSpy.clear();
+    errorSpy.clear();
+    msgSpy.clear();
+    backend.clear();
+    QCOMPARE(stepSpy.count(), 0);
+    QCOMPARE(errorSpy.count(), 0);
+    QCOMPARE(msgSpy.count(), 0);
 }
 
 void TestSudokuBackend::testClearResetsCandidatesImmediately() 
@@ -184,6 +179,12 @@ void TestSudokuBackend::testSetCellEmitsDataChangedForPeers()
     // 같은 행인 (0, 1) 인덱스 1번 셀의 후보에서 5가 빠졌는지 검증
     QVariantList peerCands = backend.data(backend.index(1, 0), SudokuBackend::CandidatesRole).toList();
     QVERIFY(!peerCands.contains(5));
+    QCOMPARE(peerCands.size(), 8);
+
+    // 같은 3x3 박스인 (1, 1) 인덱스 10번 셀의 후보에서도 5가 빠졌는지 검증
+    QVariantList boxPeerCands = backend.data(backend.index(10, 0), SudokuBackend::CandidatesRole).toList();
+    QVERIFY(!boxPeerCands.contains(5));
+    QCOMPARE(boxPeerCands.size(), 8);
 
     // 2. (0, 0)을 0으로 초기화 -> 피어 셀 후보에 5 복원 검증
     dataChangedSpy.clear();

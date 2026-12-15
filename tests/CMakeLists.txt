@@ -39,7 +39,16 @@ target_link_libraries(tst_sudoku_solver PRIVATE Qt6::Test Qt6::Core)
 qtest_register_tests(tst_sudoku_solver tst_sudoku_solver.cpp SudokuSolver)
 
 # ==============================================================================
-# 2. SudokuBackend 모델 및 캐시 통합 테스트
+# 2. SudokuBoardState 순수 보드 상태·캐시 단위 테스트
+# ==============================================================================
+qt_add_executable(tst_sudoku_board_state
+    tst_sudoku_board_state.cpp
+)
+target_link_libraries(tst_sudoku_board_state PRIVATE Qt6::Test SudokuCore)
+qtest_register_tests(tst_sudoku_board_state tst_sudoku_board_state.cpp SudokuBoardState)
+
+# ==============================================================================
+# 3. SudokuBackend 모델 및 캐시 통합 테스트
 # ==============================================================================
 qt_add_executable(tst_sudoku_backend
     tst_sudoku_backend.cpp
@@ -48,7 +57,7 @@ target_link_libraries(tst_sudoku_backend PRIVATE Qt6::Test SudokuCore)
 qtest_register_tests(tst_sudoku_backend tst_sudoku_backend.cpp SudokuBackend)
 
 # ==============================================================================
-# 3. Sudoku GUI E2E 상호작용 테스트 (Semantic Action DSL)
+# 4. Sudoku GUI E2E 상호작용 테스트 (Semantic Action DSL)
 # ==============================================================================
 qt_add_executable(tst_sudoku_gui
     tst_sudoku_gui.cpp
